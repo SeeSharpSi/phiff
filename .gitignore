@@ -1,1 +1,4 @@
 /worship-site
+*.log
+.env
+.env.*

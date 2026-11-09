@@ -59,6 +59,30 @@ func TestPagesAndNavigationResponses(t *testing.T) {
 	}
 }
 
+func TestHealthCheck(t *testing.T) {
+	handler := testApp(t)
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest(method, "/healthz", nil))
+		if res.Code != http.StatusOK {
+			t.Fatalf("%s /healthz = %d, want 200", method, res.Code)
+		}
+		if res.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("Cache-Control = %q", res.Header().Get("Cache-Control"))
+		}
+	}
+}
+
+func TestEmbeddedSongs(t *testing.T) {
+	songs, err := song.LoadFS(songFiles, "songs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(songs) != 1 || songs[0].Slug != "amazing-grace" {
+		t.Fatalf("embedded songs = %+v", songs)
+	}
+}
+
 func TestRoutesAndMethods(t *testing.T) {
 	handler := testApp(t)
 	for _, path := range []string{"/missing", "/amazing-grace/extra", "/amazing-grace.json", "/Amazing-Grace"} {

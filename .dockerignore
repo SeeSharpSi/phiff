@@ -1,0 +1,6 @@
+.git/
+.gitignore
+worship-site
+*.log
+.env
+.env.*

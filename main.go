@@ -17,6 +17,9 @@ import (
 //go:embed static
 var staticFiles embed.FS
 
+//go:embed songs/*.json
+var songFiles embed.FS
+
 type app struct {
 	songs  []song.Song
 	bySlug map[string]song.Song
@@ -43,6 +46,13 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(r.URL.Path, "/static/") {
 		a.static.ServeHTTP(w, r)
+		return
+	}
+	if r.URL.Path == "/healthz" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusOK)
+		_, _ = fmt.Fprintln(w, "ok")
 		return
 	}
 	w.Header().Set("Vary", "HX-Request, HX-History-Restore-Request, HX-Request-Type")
@@ -85,15 +95,14 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	addr := flag.String("addr", "localhost:8080", "HTTP listen address")
-	songsDir := flag.String("songs", "songs", "directory containing song JSON files")
 	flag.Parse()
-	if err := run(*addr, *songsDir); err != nil {
+	if err := run(*addr); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(addr, songsDir string) error {
-	songs, err := song.LoadDir(songsDir)
+func run(addr string) error {
+	songs, err := song.LoadFS(songFiles, "songs")
 	if err != nil {
 		return err
 	}

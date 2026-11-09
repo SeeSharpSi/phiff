@@ -3,8 +3,9 @@ package song
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
-	"path/filepath"
+	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -26,22 +27,26 @@ type Song struct {
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
 func LoadDir(dir string) ([]Song, error) {
-	entries, err := os.ReadDir(dir)
+	return LoadFS(os.DirFS(dir), ".")
+}
+
+func LoadFS(fsys fs.FS, dir string) ([]Song, error) {
+	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
 		return nil, fmt.Errorf("read songs directory %q: %w", dir, err)
 	}
 
 	songs := make([]Song, 0, len(entries))
 	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
+		if entry.IsDir() || path.Ext(entry.Name()) != ".json" {
 			continue
 		}
-		filename := filepath.Join(dir, entry.Name())
+		filename := path.Join(dir, entry.Name())
 		slug := strings.TrimSuffix(entry.Name(), ".json")
 		if !slugPattern.MatchString(slug) {
 			return nil, fmt.Errorf("%s: filename must use a canonical lower-case ASCII hyphenated slug", filename)
 		}
-		data, err := os.ReadFile(filename)
+		data, err := fs.ReadFile(fsys, filename)
 		if err != nil {
 			return nil, fmt.Errorf("%s: read: %w", filename, err)
 		}
