@@ -1,0 +1,34 @@
+{
+  "title": "Amazing Grace",
+  "author": "John Newton",
+  "parts": {
+    "v1": {
+      "label": "Verse 1",
+      "lines": [
+        "Amazing grace! How sweet the sound",
+        "That saved a wretch like me!",
+        "I once was lost, but now am found,",
+        "Was blind, but now I see."
+      ]
+    },
+    "v2": {
+      "label": "Verse 2",
+      "lines": [
+        "’Twas grace that taught my heart to fear,",
+        "And grace my fears relieved;",
+        "How precious did that grace appear",
+        "The hour I first believed."
+      ]
+    },
+    "v3": {
+      "label": "Verse 3",
+      "lines": [
+        "Through many dangers, toils, and snares,",
+        "I have already come;",
+        "’Tis grace hath brought me safe thus far,",
+        "And grace will lead me home."
+      ]
+    }
+  },
+  "order": ["v1", "v2", "v3", "v1"]
+}

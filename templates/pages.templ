@@ -1,0 +1,79 @@
+package templates
+
+import "worship-site/internal/song"
+
+templ FullPage(title string, content templ.Component) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8" />
+			<meta name="viewport" content="width=device-width, initial-scale=1" />
+			<meta name="htmx-config" content="includeIndicatorCSS:false" />
+			<title>{ title } · Songbook</title>
+			<link rel="stylesheet" href="/static/styles.css" />
+		</head>
+		<body>
+			@content
+			<script src="/static/htmx.min.js"></script>
+		</body>
+	</html>
+}
+
+templ PageFragment(title string, content templ.Component) {
+	<title>{ title } · Songbook</title>
+	@content
+}
+
+templ SongList(songs []song.Song) {
+	<main id="content" class="page">
+		<header class="page-header">
+			<p class="eyebrow">Congregational music</p>
+			<h1>Songbook</h1>
+			<p class="introduction">Songs for worship, gathered in one place.</p>
+		</header>
+		<section aria-label="Songs">
+			<ul class="song-list">
+				for _, item := range songs {
+					<li>
+						<a class="song-link" href={ "/" + item.Slug } hx-get={ "/" + item.Slug } hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">
+							<span>{ item.Title }</span>
+							<span class="song-link-arrow" aria-hidden="true">→</span>
+						</a>
+					</li>
+				}
+			</ul>
+		</section>
+		<footer class="site-footer">Songbook</footer>
+	</main>
+}
+
+templ SongPage(item song.Song) {
+	<main id="content" class="page song-page">
+		<header class="page-header song-header">
+			<p class="eyebrow">Song</p>
+			<h1>{ item.Title }</h1>
+			if item.Author != "" {
+				<p class="song-author">{ item.Author }</p>
+			}
+		</header>
+		<article class="lyrics" aria-label={ item.Title }>
+			for _, key := range item.Order {
+				{{ part := item.Parts[key] }}
+				<section class="lyric-part">
+					<h2>{ part.Label }</h2>
+					<p>
+						for index, line := range part.Lines {
+							if index > 0 {
+								<br />
+							}
+							{ line }
+						}
+					</p>
+				</section>
+			}
+		</article>
+		<footer class="site-footer">
+			<a class="back-link" href="/" hx-get="/" hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">All songs</a>
+		</footer>
+	</main>
+}

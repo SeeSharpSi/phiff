@@ -1,0 +1,185 @@
+:root {
+	color-scheme: light;
+	--color-background: #ffffff;
+	--color-surface: #f4f4f4;
+	--color-foreground: #000000;
+	--color-muted: #555555;
+	--color-accent: #00794c;
+	--color-border: #000000;
+	--color-focus: #00794c;
+	--font-body: -apple-system, BlinkMacSystemFont, Aptos, Roboto, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--color-background);
+	color: var(--color-foreground);
+	font-family: var(--font-body);
+	font-size: 20px;
+	line-height: 1.55;
+}
+
+a {
+	color: inherit;
+}
+
+a:focus-visible {
+	outline: 3px solid var(--color-focus);
+	outline-offset: 4px;
+}
+
+.page {
+	width: min(100%, 873px);
+	margin-inline: auto;
+	padding: clamp(24px, 5vw, 40px) clamp(16px, 4vw, 24px) clamp(64px, 10vw, 104px);
+}
+
+.page-header {
+	margin: 0 0 40px;
+	text-align: center;
+
+	& h1 {
+		margin: 8px 0 0;
+		font-size: clamp(2.3rem, 5vw, 2.75rem);
+		font-weight: 750;
+		letter-spacing: -0.035em;
+		line-height: 1.12;
+		overflow-wrap: anywhere;
+	}
+}
+
+.eyebrow {
+	margin: 0;
+	color: var(--color-muted);
+	font-size: 0.72rem;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	line-height: 1.4;
+	text-transform: uppercase;
+}
+
+.introduction,
+.song-author {
+	margin: 12px 0 0;
+	color: var(--color-muted);
+}
+
+.song-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	& li + li {
+		margin-top: 12px;
+	}
+}
+
+.song-link {
+	display: flex;
+	min-height: 64px;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	border: 1px solid var(--color-border);
+	padding: 14px 18px;
+	font-weight: 650;
+	text-decoration: none;
+	transition: background-color 120ms ease, color 120ms ease;
+
+	&:hover {
+		background: var(--color-surface);
+		color: var(--color-accent);
+	}
+}
+
+.song-link-arrow {
+	color: var(--color-accent);
+}
+
+.song-header {
+	margin-bottom: 44px;
+}
+
+.song-author {
+	font-size: 0.92rem;
+}
+
+.lyrics {
+	max-width: 620px;
+	margin-inline: auto;
+}
+
+.lyric-part {
+	& + & {
+		margin-top: 34px;
+	}
+
+	& h2 {
+		margin: 0 0 10px;
+		color: var(--color-muted);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		line-height: 1.4;
+		text-transform: uppercase;
+	}
+
+	& p {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+}
+
+.site-footer {
+	margin-top: 52px;
+	border-top: 1px solid var(--color-border);
+	padding-top: 18px;
+	color: var(--color-muted);
+	font-size: 0.82rem;
+}
+
+.back-link {
+	color: var(--color-accent);
+	font-weight: 650;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+}
+
+.htmx-indicator {
+	display: none;
+}
+
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+	display: inline;
+}
+
+@media (max-width: 600px) {
+	body {
+		font-size: 18px;
+		line-height: 1.6;
+	}
+
+	.page-header {
+		margin-bottom: 32px;
+	}
+
+	.song-header {
+		margin-bottom: 36px;
+	}
+}
+
+@media print {
+	.page {
+		width: 100%;
+		padding: 0;
+	}
+
+	.site-footer {
+		display: none;
+	}
+}
