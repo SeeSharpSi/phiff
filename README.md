@@ -41,6 +41,26 @@ Add a `lower-case-hyphenated-slug.json` file to `songs/` and rebuild. Example sc
 
 `author` is optional. `parts` maps arbitrary IDs to displayed labels and line arrays. `order` selects parts and controls display order; repeated IDs repeat a part. Unknown part IDs, empty parts/order, missing titles, invalid JSON, and noncanonical filenames stop startup with filename context. Song route uses filename slug, e.g. `amazing-grace.json` is `/amazing-grace`.
 
+Each part's `lines` may mix plain strings and arrays of words. Word arrays display with words joined by single spaces. A song with chord annotations must include its original top-level `key`. Optional `chords` is a two-dimensional array aligned by line and, for word-array lines, by word:
+
+```json
+{
+  "title": "Amazing Grace",
+  "author": "John Newton",
+  "key": "G",
+  "parts": {
+    "verse": {
+      "label": "Verse 1",
+      "lines": ["Amazing grace, how sweet the sound", ["That", "saved", "a", "wretch", "like", "me"]],
+      "chords": [null, ["G", "C", "G/B", "Am7", "D7", "G"]]
+    }
+  },
+  "order": ["verse"]
+}
+```
+
+Chord entries are named strings or `null`; null means no chord change at that word. Symbols are stored verbatim; no chord parsing or transposition is implemented. Chords may be omitted or `null`; chordless legacy songs need no `key`. If any non-null chord is supplied, `key` is required. When chords are present, row count must equal line count. Plain-string lines accept a `null` chord row or an empty array; word-array lines accept a `null` row or an array with exactly one entry per word. Word-array lines work without chords. Null lines and null words are invalid. Existing frontend/templates/static assets remain unchanged; chord data is backend-only and is not displayed.
+
 ## Container
 
 ```sh

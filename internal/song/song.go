@@ -1,6 +1,7 @@
 package song
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -12,14 +13,122 @@ import (
 )
 
 type Part struct {
-	Label string   `json:"label"`
-	Lines []string `json:"lines"`
+	Label     string      `json:"label"`
+	Lines     []string    `json:"lines"` // Display projection of each lyric line.
+	WordLines [][]string  `json:"-"`     // Aligned with Lines; nil row means string line, nonnil empty row means empty word array.
+	Chords    [][]*string `json:"-"`     // Aligned with Lines and words; nil row/cell means no chord annotation.
+}
+
+func (p *Part) UnmarshalJSON(data []byte) error {
+	var decoded Part
+	var raw struct {
+		Label  string          `json:"label"`
+		Lines  json.RawMessage `json:"lines"`
+		Chords json.RawMessage `json:"chords"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	decoded.Label = raw.Label
+	var lines []json.RawMessage
+	if len(raw.Lines) != 0 {
+		if err := json.Unmarshal(raw.Lines, &lines); err != nil {
+			return fmt.Errorf("lines must be an array: %w", err)
+		}
+	}
+	if lines != nil {
+		decoded.Lines = make([]string, len(lines))
+		decoded.WordLines = make([][]string, len(lines))
+	}
+	for i, line := range lines {
+		trimmed := bytes.TrimSpace(line)
+		if len(trimmed) == 0 {
+			return fmt.Errorf("line %d: missing value", i)
+		}
+		if trimmed[0] == '"' {
+			if err := json.Unmarshal(line, &decoded.Lines[i]); err != nil {
+				return fmt.Errorf("line %d: expected string", i)
+			}
+			continue
+		}
+		if trimmed[0] != '[' {
+			return fmt.Errorf("line %d: expected string or array of words", i)
+		}
+		var words []*string
+		if err := json.Unmarshal(line, &words); err != nil {
+			return fmt.Errorf("line %d: invalid word array: %w", i, err)
+		}
+		decoded.WordLines[i] = make([]string, len(words))
+		for j, word := range words {
+			if word == nil {
+				return fmt.Errorf("line %d word %d: expected string", i, j)
+			}
+			decoded.WordLines[i][j] = *word
+		}
+		decoded.Lines[i] = strings.Join(decoded.WordLines[i], " ")
+	}
+	if len(raw.Chords) == 0 || bytes.Equal(bytes.TrimSpace(raw.Chords), []byte("null")) {
+		*p = decoded
+		return nil
+	}
+	var rows []json.RawMessage
+	if err := json.Unmarshal(raw.Chords, &rows); err != nil {
+		return fmt.Errorf("chords must be a 2D array: %w", err)
+	}
+	if len(rows) != len(lines) {
+		return fmt.Errorf("chords row count %d does not match lines count %d", len(rows), len(lines))
+	}
+	decoded.Chords = make([][]*string, len(rows))
+	for i, row := range rows {
+		var cells []*string
+		if err := json.Unmarshal(row, &cells); err != nil {
+			return fmt.Errorf("chords line %d: expected null or an array of strings or nulls: %w", i, err)
+		}
+		if cells == nil {
+			continue
+		}
+		if decoded.WordLines[i] == nil && len(cells) != 0 {
+			return fmt.Errorf("chords line %d: plain string line accepts only null or empty array", i)
+		}
+		if decoded.WordLines[i] != nil && len(cells) != len(decoded.WordLines[i]) {
+			return fmt.Errorf("chords line %d: got %d entries for %d words", i, len(cells), len(decoded.WordLines[i]))
+		}
+		for j, cell := range cells {
+			if cell != nil && strings.TrimSpace(*cell) == "" {
+				return fmt.Errorf("chords line %d cell %d: chord must not be blank", i, j)
+			}
+		}
+		decoded.Chords[i] = cells
+	}
+	*p = decoded
+	return nil
+}
+
+func (p Part) MarshalJSON() ([]byte, error) {
+	var lines any = p.Lines
+	if p.WordLines != nil {
+		mixed := make([]any, len(p.Lines))
+		for i := range p.Lines {
+			if i < len(p.WordLines) && p.WordLines[i] != nil {
+				mixed[i] = p.WordLines[i]
+			} else {
+				mixed[i] = p.Lines[i]
+			}
+		}
+		lines = mixed
+	}
+	return json.Marshal(struct {
+		Label  string      `json:"label"`
+		Lines  any         `json:"lines"`
+		Chords [][]*string `json:"chords,omitempty"`
+	}{p.Label, lines, p.Chords})
 }
 
 type Song struct {
 	Slug   string          `json:"-"`
 	Title  string          `json:"title"`
 	Author string          `json:"author,omitempty"`
+	Key    string          `json:"key,omitempty"`
 	Parts  map[string]Part `json:"parts"`
 	Order  []string        `json:"order"`
 }
@@ -73,6 +182,19 @@ func (s Song) Validate() error {
 	}
 	if len(s.Order) == 0 {
 		return fmt.Errorf("order must not be empty")
+	}
+	hasChord := false
+	for _, part := range s.Parts {
+		for _, row := range part.Chords {
+			for _, chord := range row {
+				if chord != nil {
+					hasChord = true
+				}
+			}
+		}
+	}
+	if hasChord && strings.TrimSpace(s.Key) == "" {
+		return fmt.Errorf("key is required when chords are provided")
 	}
 	for _, key := range s.Order {
 		if _, ok := s.Parts[key]; !ok {
