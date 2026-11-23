@@ -134,6 +134,24 @@ a:focus-visible {
 	}
 }
 
+.lyric-word {
+	display: inline-block;
+	max-inline-size: 100%;
+	vertical-align: baseline;
+}
+
+.lyric-chord,
+.lyric-text {
+	display: block;
+}
+
+.lyric-chord {
+	color: var(--color-accent);
+	font-size: 0.62em;
+	font-weight: 700;
+	line-height: 1.15;
+}
+
 .site-footer {
 	margin-top: 52px;
 	border-top: 1px solid var(--color-border);

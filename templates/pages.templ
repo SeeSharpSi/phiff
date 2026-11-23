@@ -24,6 +24,14 @@ templ PageFragment(title string, content templ.Component) {
 	@content
 }
 
+templ LyricWord(word string, chord *string) {
+	if chord != nil {
+		<span class="lyric-word"><span class="lyric-chord">{ *chord }</span><span class="lyric-text">{ word }</span></span>
+	} else {
+		{ word }
+	}
+}
+
 templ SongList(songs []song.Song) {
 	<main id="content" class="page">
 		<header class="page-header">
@@ -66,7 +74,20 @@ templ SongPage(item song.Song) {
 							if index > 0 {
 								<br />
 							}
-							{ line }
+							if index < len(part.WordLines) && part.WordLines[index] != nil {
+								for wordIndex, word := range part.WordLines[index] {
+									if wordIndex > 0 {
+										{" "}
+									}
+									{{ var chord *string }}
+									if index < len(part.Chords) && wordIndex < len(part.Chords[index]) {
+										{{ chord = part.Chords[index][wordIndex] }}
+									}
+									@LyricWord(word, chord)
+								}
+							} else {
+								{ line }
+							}
 						}
 					</p>
 				</section>

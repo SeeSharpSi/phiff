@@ -59,6 +59,33 @@ func TestPagesAndNavigationResponses(t *testing.T) {
 	}
 }
 
+func TestChordRenderingFullAndHTMX(t *testing.T) {
+	handler := testApp(t)
+	for _, hxRequest := range []string{"", "true"} {
+		req := httptest.NewRequest(http.MethodGet, "/amazing-grace", nil)
+		if hxRequest != "" {
+			req.Header.Set("HX-Request", hxRequest)
+			req.Header.Set("HX-Request-Type", "partial")
+		}
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		body := res.Body.String()
+		wantChordWord := `<span class="lyric-chord">G</span><span class="lyric-text">Amazing</span>`
+		if res.Code != http.StatusOK || !strings.Contains(body, wantChordWord) {
+			t.Fatalf("HX-Request=%q: missing chord association: %s", hxRequest, body)
+		}
+		if hxRequest == "true" && strings.Contains(body, "<!doctype html>") {
+			t.Fatalf("HTMX response unexpectedly contains full-page doctype: %s", body)
+		}
+		if !strings.Contains(body, "That saved a wretch like me!") {
+			t.Fatalf("HX-Request=%q: unannotated lyric row changed: %s", hxRequest, body)
+		}
+		if strings.Contains(body, `lyric-chord"></span>`) || strings.Contains(body, "undefined") {
+			t.Fatalf("HX-Request=%q: placeholder chord markup: %s", hxRequest, body)
+		}
+	}
+}
+
 func TestHealthCheck(t *testing.T) {
 	handler := testApp(t)
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
@@ -118,7 +145,7 @@ func TestStaticAssetsAndEscapedContent(t *testing.T) {
 	}
 
 	item := song.Song{Slug: "escaped", Title: `<script>alert("x")</script>`, Parts: map[string]song.Part{
-		"v": {Label: "Verse", Lines: []string{`<img src=x onerror=alert(1)>`}},
+		"v": {Label: "Verse", Lines: []string{`<img src=x onerror=alert(1)>`}, WordLines: [][]string{{`<img src=x onerror=alert(1)>`}}, Chords: [][]*string{{ptr(`<svg onload=alert(1)>`)}}},
 	}, Order: []string{"v"}}
 	application, err := newApp([]song.Song{item})
 	if err != nil {
@@ -126,7 +153,9 @@ func TestStaticAssetsAndEscapedContent(t *testing.T) {
 	}
 	res := httptest.NewRecorder()
 	application.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/escaped", nil))
-	if res.Code != http.StatusOK || strings.Contains(res.Body.String(), `<script>alert`) || strings.Contains(res.Body.String(), `<img src=x`) {
+	if res.Code != http.StatusOK || strings.Contains(res.Body.String(), `<script>alert`) || strings.Contains(res.Body.String(), `<img src=x`) || strings.Contains(res.Body.String(), `<svg onload`) {
 		t.Fatalf("unescaped output: %s", res.Body.String())
 	}
 }
+
+func ptr(value string) *string { return &value }

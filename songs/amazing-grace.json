@@ -1,14 +1,21 @@
 {
   "title": "Amazing Grace",
   "author": "John Newton",
+  "key": "G",
   "parts": {
     "v1": {
       "label": "Verse 1",
       "lines": [
-        "Amazing grace! How sweet the sound",
+        ["Amazing", "grace!", "How", "sweet", "the", "sound"],
         "That saved a wretch like me!",
         "I once was lost, but now am found,",
         "Was blind, but now I see."
+      ],
+      "chords": [
+        ["G", null, "C", "G", "D", "G"],
+        null,
+        null,
+        null
       ]
     },
     "v2": {
