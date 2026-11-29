@@ -105,8 +105,37 @@ func TestEmbeddedSongs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(songs) != 1 || songs[0].Slug != "amazing-grace" {
-		t.Fatalf("embedded songs = %+v", songs)
+	for _, slug := range []string{"amazing-grace", "chord-test"} {
+		found := false
+		for _, item := range songs {
+			if item.Slug == slug {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("embedded songs missing slug %q: %+v", slug, songs)
+		}
+	}
+}
+
+func TestChordTestRendersChordsOnLaterLines(t *testing.T) {
+	handler := testApp(t)
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/chord-test", nil))
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET /chord-test = %d", res.Code)
+	}
+	body := res.Body.String()
+	for _, chordWord := range []string{
+		`<span class="lyric-chord">Am</span><span class="lyric-text">gather</span>`,
+		`<span class="lyric-chord">G7</span><span class="lyric-text">song</span>`,
+		`<span class="lyric-chord">Fmaj7</span><span class="lyric-text">Hope</span>`,
+		`<span class="lyric-chord">Dmaj9/F#</span><span class="lyric-text">home</span>`,
+	} {
+		if !strings.Contains(body, chordWord) {
+			t.Errorf("rendered chord annotation missing %q: %s", chordWord, body)
+		}
 	}
 }
 

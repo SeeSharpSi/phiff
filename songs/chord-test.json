@@ -1,0 +1,20 @@
+{
+  "title": "Chord Test",
+  "key": "C",
+  "parts": {
+    "verse": {
+      "label": "Verse",
+      "lines": [
+        ["Morning", "opens", "wide"],
+        ["We", "gather", "in", "song"],
+        ["Hope", "carries", "us", "home"]
+      ],
+      "chords": [
+        ["C", null, "F"],
+        [null, "Am", null, "G7"],
+        ["Fmaj7", null, "C/E", "Dmaj9/F#"]
+      ]
+    }
+  },
+  "order": ["verse"]
+}
