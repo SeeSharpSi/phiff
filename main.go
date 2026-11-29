@@ -73,7 +73,16 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		title = item.Title
-		page = templates.SongPage(item)
+		selectedKey := r.URL.Query().Get("key")
+		if selectedKey != "" {
+			transposed, err := item.Transpose(selectedKey)
+			if err != nil {
+				http.Error(w, "invalid key", http.StatusBadRequest)
+				return
+			}
+			item = transposed
+		}
+		page = templates.SongPage(item, item.KeyOptions(selectedKey))
 	}
 
 	fragment := r.Header.Get("HX-Request") == "true" &&

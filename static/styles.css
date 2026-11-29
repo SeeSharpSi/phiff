@@ -167,6 +167,37 @@ a:focus-visible {
 	text-underline-offset: 3px;
 }
 
+.key-selector {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 18px;
+	color: var(--color-foreground);
+	font-weight: 650;
+
+	& select,
+	& button {
+		min-height: 40px;
+		border: 1px solid var(--color-border);
+		border-radius: 0;
+		padding: 6px 10px;
+		background: var(--color-background);
+		color: inherit;
+		font: inherit;
+	}
+
+	& button {
+		cursor: pointer;
+		font-weight: 650;
+	}
+
+	& :focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 3px;
+	}
+}
+
 .htmx-indicator {
 	display: none;
 }

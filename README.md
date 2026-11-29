@@ -59,7 +59,9 @@ Each part's `lines` may mix plain strings and arrays of words. Word arrays displ
 }
 ```
 
-Chord entries are named strings or `null`; null means no chord change at that word. Symbols are stored verbatim and displayed above their associated words; no chord parsing or transposition is implemented. Chords may be omitted or `null`; chordless legacy songs need no `key`. If any non-null chord is supplied, `key` is required. When chords are present, row count must equal line count. Plain-string lines accept a `null` chord row or an empty array; word-array lines accept a `null` row or an array with exactly one entry per word. Word-array lines work without chords. Null lines and null words are invalid.
+Chord entries are named strings or `null`; null means no chord change at that word. Symbols are stored verbatim and displayed above their associated words. Chords may be omitted or `null`; chordless legacy songs need no `key`. If any non-null chord is supplied, `key` is required. When chords are present, row count must equal line count. Plain-string lines accept a `null` chord row or an empty array; word-array lines accept a `null` row or an array with exactly one entry per word. Word-array lines work without chords. Null lines and null words are invalid.
+
+Songs with chord annotations show a key selector. Choosing a key transposes displayed chords while preserving the song's stored original key. The selected key is in the URL as `?key=...`, so links, reloads, and browser history restore the same transposition. Invalid keys return HTTP 400.
 
 ## Container
 
