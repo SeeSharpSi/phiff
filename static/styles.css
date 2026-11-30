@@ -56,6 +56,10 @@ a:focus-visible {
 	margin-bottom: 12px;
 }
 
+.title-letter {
+	display: inline-block;
+}
+
 .list-toolbar {
 	display: flex;
 	justify-content: flex-end;

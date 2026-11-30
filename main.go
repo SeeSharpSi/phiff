@@ -24,12 +24,20 @@ var songFiles embed.FS
 
 var staticVersion = func() string {
 	hash := sha256.New()
-	for _, name := range []string{"static/htmx.min.js", "static/styles.css"} {
-		data, err := staticFiles.ReadFile(name)
-		if err != nil {
-			panic(err)
+	err := fs.WalkDir(staticFiles, "static", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
 		}
+		data, err := staticFiles.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		_, _ = hash.Write([]byte(path))
 		_, _ = hash.Write(data)
+		return nil
+	})
+	if err != nil {
+		panic(err)
 	}
 	return hex.EncodeToString(hash.Sum(nil))[:12]
 }()

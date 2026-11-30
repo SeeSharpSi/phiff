@@ -14,10 +14,13 @@ templ FullPage(title string, content templ.Component, staticVersion string) {
 			<meta name="htmx-config" content="includeIndicatorCSS:false" />
 			<title>{ title } · Songbook</title>
 			<link rel="stylesheet" href={ "/static/styles.css?v=" + staticVersion } />
+			<link rel="stylesheet" href={ "/static/rolling-numbers/rolling-number.min.css?v=" + staticVersion } />
 		</head>
 		<body>
 			@content
 			<script src={ "/static/htmx.min.js?v=" + staticVersion }></script>
+			<script src={ "/static/rolling-numbers/rolling-number.min.js?v=" + staticVersion }></script>
+			<script src={ "/static/title-roll.js?v=" + staticVersion }></script>
 		</body>
 	</html>
 }
@@ -38,7 +41,7 @@ templ LyricWord(word string, chord *string) {
 templ SongList(songs []song.Song, tags []string, selectedTags []string) {
 	<main id="content" class="page">
 		<header class="page-header list-header">
-			<h1>Songbook</h1>
+			<h1 class="page-title" aria-label="Songs" data-rolling-title><span class="title-letter" data-letter="S">S</span><span class="title-letter" data-letter="o">o</span><span class="title-letter" data-letter="n">n</span><span class="title-letter" data-letter="g">g</span><span class="title-letter" data-letter="s">s</span></h1>
 			if len(tags) > 0 {
 				<div class="list-toolbar">
 					<form class="tag-filter-form" method="get" action="/" hx-get="/" hx-target="#song-list" hx-select="#song-list" hx-swap="outerHTML" hx-trigger="change" hx-push-url="true" hx-sync="this:replace">
