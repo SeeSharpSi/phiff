@@ -35,9 +35,7 @@ templ LyricWord(word string, chord *string) {
 templ SongList(songs []song.Song) {
 	<main id="content" class="page">
 		<header class="page-header">
-			<p class="eyebrow">Congregational music</p>
 			<h1>Songbook</h1>
-			<p class="introduction">Songs for worship, gathered in one place.</p>
 		</header>
 		<section aria-label="Songs">
 			<ul class="song-list">
@@ -58,7 +56,6 @@ templ SongList(songs []song.Song) {
 templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool) {
 	<main id="content" class="page song-page">
 		<header class="page-header song-header">
-			<p class="eyebrow">Song</p>
 			<h1>{ item.Title }</h1>
 			if item.Author != "" {
 				<p class="song-author">{ item.Author }</p>
@@ -93,7 +90,8 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool) 
 				</section>
 			}
 		</article>
-		<footer class="site-footer">
+		<footer class="site-footer song-footer">
+			<a class="home-link" href="/" hx-get="/" hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">Home</a>
 			if len(keyOptions) > 0 {
 				<form class="key-selector" method="get" action={ "/" + item.Slug } hx-get={ "/" + item.Slug } hx-trigger="change" hx-target="#song-lyrics" hx-select="#song-lyrics" hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace" hx-status:400="swap:none">
 					<label class="chord-toggle">
@@ -114,7 +112,6 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool) 
 					</select>
 				</form>
 			}
-			<a class="back-link" href="/" hx-get="/" hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">All songs</a>
 		</footer>
 	</main>
 }

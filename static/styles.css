@@ -52,17 +52,6 @@ a:focus-visible {
 	}
 }
 
-.eyebrow {
-	margin: 0;
-	color: var(--color-muted);
-	font-size: 0.72rem;
-	font-weight: 700;
-	letter-spacing: 0.12em;
-	line-height: 1.4;
-	text-transform: uppercase;
-}
-
-.introduction,
 .song-author {
 	margin: 12px 0 0;
 	color: var(--color-muted);
@@ -80,12 +69,12 @@ a:focus-visible {
 
 .song-link {
 	display: flex;
-	min-height: 64px;
+	min-height: 48px;
 	align-items: center;
 	justify-content: space-between;
 	gap: 16px;
 	border: 1px solid var(--color-border);
-	padding: 14px 18px;
+	padding: 8px 16px;
 	font-weight: 650;
 	text-decoration: none;
 	transition: background-color 120ms ease, color 120ms ease;
@@ -175,12 +164,29 @@ a:focus-visible {
 	text-underline-offset: 3px;
 }
 
+.song-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.home-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: 34px;
+	border: 1px solid var(--color-accent);
+	padding: 0 12px;
+	color: var(--color-accent);
+	font-weight: 650;
+	text-decoration: none;
+}
+
 .key-selector {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 10px;
-	margin-bottom: 18px;
 	color: var(--color-foreground);
 	font-weight: 650;
 
