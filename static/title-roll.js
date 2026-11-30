@@ -3,10 +3,10 @@
 	const SONG_MAX_DURATION = 500;
 	const FADE_DURATION = 300;
 	const FADE_START_DELAY = 100;
-	const FADE_STAGGER = 150;
+	const FADE_STAGGER = 50;
 	const FADE_ROLL_DELAY = FADE_DURATION * 0.2;
 	const LETTER_STAGGER = 200;
-	const SONG_LETTER_STAGGER = 100;
+	const SONG_LETTER_STAGGER = 20;
 	const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const ALPHABETS = {
 		lower: " abcdefghijklmnopqrstuvwxyz",
