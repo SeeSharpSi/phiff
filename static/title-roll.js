@@ -1,6 +1,6 @@
 (() => {
 	const MAX_DURATION = 2250;
-	const FADE_DURATION = 300;
+	const FADE_DURATION = 450;
 	const FADE_START_DELAY = 100;
 	const FADE_STAGGER = 50;
 	const LETTER_STAGGER = 200;
@@ -88,9 +88,25 @@
 		const entries = [...document.querySelectorAll(".song-list li")];
 		entries.forEach((entry, entryIndex) => {
 			if (entry.dataset.fadeInitialized) return;
+			const box = entry.querySelector(".song-link");
+			if (!box) return;
 			entry.dataset.fadeInitialized = "true";
-			entry.animate(
-				[{ opacity: 0 }, { opacity: 1 }],
+			const color = getComputedStyle(box).borderTopColor;
+			box.animate(
+				[
+					{
+						borderTopColor: "transparent",
+						borderRightColor: "transparent",
+						borderBottomColor: "transparent",
+						borderLeftColor: "transparent",
+					},
+					{
+						borderTopColor: color,
+						borderRightColor: color,
+						borderBottomColor: color,
+						borderLeftColor: color,
+					},
+				],
 				{
 					duration: FADE_DURATION,
 					delay: FADE_START_DELAY + entryIndex * FADE_STAGGER,
