@@ -129,6 +129,7 @@ type Song struct {
 	Title  string          `json:"title"`
 	Author string          `json:"author,omitempty"`
 	Key    string          `json:"key,omitempty"`
+	Tags   []string        `json:"tags,omitempty"`
 	Parts  map[string]Part `json:"parts"`
 	Order  []string        `json:"order"`
 }

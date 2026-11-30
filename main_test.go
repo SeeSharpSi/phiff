@@ -86,6 +86,76 @@ func TestChordRenderingFullAndHTMX(t *testing.T) {
 	}
 }
 
+func TestTagFilter(t *testing.T) {
+	handler := testApp(t)
+	tests := []struct {
+		name, path string
+		contains   []string
+		missing    []string
+	}{
+		{
+			name:     "all songs",
+			path:     "/",
+			contains: []string{"Amazing Grace", "Chord Test", `<summary>Tags</summary>`, `value="grace"`},
+		},
+		{
+			name:     "one tag",
+			path:     "/?tag=grace",
+			contains: []string{"Amazing Grace", `<input type="checkbox" name="tag" value="grace" checked>`},
+			missing:  []string{"Chord Test"},
+		},
+		{
+			name:     "any selected tag",
+			path:     "/?tag=grace&tag=test",
+			contains: []string{"Amazing Grace", "Chord Test"},
+		},
+		{
+			name:     "no matches",
+			path:     "/?tag=missing",
+			contains: []string{"No songs match those tags."},
+			missing:  []string{"Amazing Grace", "Chord Test"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			body := res.Body.String()
+			if res.Code != http.StatusOK {
+				t.Fatalf("GET %s = %d", tt.path, res.Code)
+			}
+			for _, want := range tt.contains {
+				if !strings.Contains(body, want) {
+					t.Errorf("missing %q", want)
+				}
+			}
+			for _, unwanted := range tt.missing {
+				if strings.Contains(body, unwanted) {
+					t.Errorf("unexpected %q", unwanted)
+				}
+			}
+		})
+	}
+}
+
+func TestTagFilterHiddenWithoutTags(t *testing.T) {
+	item := song.Song{
+		Slug:  "plain-song",
+		Title: "Plain song",
+		Parts: map[string]song.Part{"verse": {Label: "Verse", Lines: []string{"A lyric"}}},
+		Order: []string{"verse"},
+	}
+	handler, err := newApp([]song.Song{item})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/", nil))
+	if res.Code != http.StatusOK || strings.Contains(res.Body.String(), "tag-filter") {
+		t.Fatalf("untagged catalog rendered tag filter: %d %q", res.Code, res.Body.String())
+	}
+}
+
 func TestHealthCheck(t *testing.T) {
 	handler := testApp(t)
 	for _, method := range []string{http.MethodGet, http.MethodHead} {

@@ -2,6 +2,7 @@
   "title": "Amazing Grace",
   "author": "John Newton",
   "key": "G",
+  "tags": ["grace", "salvation"],
   "parts": {
     "v1": {
       "label": "Verse 1",

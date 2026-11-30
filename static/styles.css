@@ -52,9 +52,134 @@ a:focus-visible {
 	}
 }
 
+.page-header.list-header {
+	margin-bottom: 12px;
+}
+
+.list-toolbar {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 16px;
+}
+
+.tag-filter {
+	position: relative;
+
+	& summary {
+		display: inline-flex;
+		min-height: 34px;
+		align-items: center;
+		gap: 18px;
+		border: 1px solid var(--color-border);
+		padding: 3px 10px;
+		background: var(--color-background);
+		color: var(--color-foreground);
+		cursor: pointer;
+		font-weight: 650;
+		line-height: 1.1;
+		list-style: none;
+	}
+
+	& summary::-webkit-details-marker {
+		display: none;
+	}
+
+	& summary::after {
+		width: 7px;
+		height: 7px;
+		border-right: 2px solid var(--color-foreground);
+		border-bottom: 2px solid var(--color-foreground);
+		content: "";
+		transform: translateY(-2px) rotate(45deg);
+	}
+
+	&[open] summary::after {
+		transform: translateY(2px) rotate(225deg);
+	}
+
+	& summary:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 3px;
+	}
+}
+
+.tag-options {
+	position: absolute;
+	top: calc(100% + 6px);
+	right: 0;
+	z-index: 10;
+	width: max-content;
+	max-width: calc(100vw - 32px);
+	max-height: 50vh;
+	margin: 0;
+	border: 1px solid var(--color-border);
+	padding: 12px;
+	overflow-y: auto;
+	background: var(--color-background);
+}
+
+.tag-option {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 0;
+	cursor: pointer;
+	font-weight: 500;
+	white-space: nowrap;
+
+	& span {
+		text-align: right;
+	}
+
+	& input {
+		display: grid;
+		width: 18px;
+		height: 18px;
+		margin: 0;
+		border: 1px solid var(--color-border);
+		background: var(--color-background);
+		appearance: none;
+		cursor: pointer;
+		flex: none;
+		place-content: center;
+	}
+
+	& input::before {
+		width: 10px;
+		height: 10px;
+		background: var(--color-accent);
+		content: "";
+		transform: scale(0);
+		transition: transform 100ms ease;
+	}
+
+	& input:checked::before {
+		transform: scale(1);
+	}
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.song-list-empty {
+	margin: 0;
+	color: var(--color-muted);
+}
+
 .song-author {
 	margin: 12px 0 0;
 	color: var(--color-muted);
+	font-size: 0.92rem;
 }
 
 .song-list {
@@ -86,15 +211,16 @@ a:focus-visible {
 }
 
 .song-link-arrow {
-	color: var(--color-accent);
+	width: 9px;
+	height: 9px;
+	flex: none;
+	border-top: 3px solid var(--color-accent);
+	border-right: 3px solid var(--color-accent);
+	transform: rotate(45deg);
 }
 
 .song-header {
 	margin-bottom: 44px;
-}
-
-.song-author {
-	font-size: 0.92rem;
 }
 
 .lyrics {

@@ -1,6 +1,9 @@
 package templates
 
-import "worship-site/internal/song"
+import (
+	"slices"
+	"worship-site/internal/song"
+)
 
 templ FullPage(title string, content templ.Component, staticVersion string) {
 	<!doctype html>
@@ -32,22 +35,48 @@ templ LyricWord(word string, chord *string) {
 	}
 }
 
-templ SongList(songs []song.Song) {
+templ SongList(songs []song.Song, tags []string, selectedTags []string) {
 	<main id="content" class="page">
-		<header class="page-header">
+		<header class="page-header list-header">
 			<h1>Songbook</h1>
+			if len(tags) > 0 {
+				<div class="list-toolbar">
+					<form class="tag-filter-form" method="get" action="/" hx-get="/" hx-target="#song-list" hx-select="#song-list" hx-swap="outerHTML" hx-trigger="change" hx-push-url="true" hx-sync="this:replace">
+						<details class="tag-filter">
+							<summary>Tags</summary>
+							<fieldset class="tag-options">
+								<legend class="visually-hidden">Filter songs by tag</legend>
+								for _, tag := range tags {
+									<label class="tag-option">
+										<span>{ tag }</span>
+										if slices.Contains(selectedTags, tag) {
+											<input type="checkbox" name="tag" value={ tag } checked />
+										} else {
+											<input type="checkbox" name="tag" value={ tag } />
+										}
+									</label>
+								}
+							</fieldset>
+						</details>
+					</form>
+				</div>
+			}
 		</header>
-		<section aria-label="Songs">
-			<ul class="song-list">
-				for _, item := range songs {
-					<li>
-						<a class="song-link" href={ "/" + item.Slug } hx-get={ "/" + item.Slug } hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">
-							<span>{ item.Title }</span>
-							<span class="song-link-arrow" aria-hidden="true">→</span>
-						</a>
-					</li>
-				}
-			</ul>
+		<section id="song-list" aria-label="Songs">
+			if len(songs) == 0 {
+				<p class="song-list-empty">No songs match those tags.</p>
+			} else {
+				<ul class="song-list">
+					for _, item := range songs {
+						<li>
+							<a class="song-link" href={ "/" + item.Slug } hx-get={ "/" + item.Slug } hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">
+								<span>{ item.Title }</span>
+								<span class="song-link-arrow" aria-hidden="true"></span>
+							</a>
+						</li>
+					}
+				</ul>
+			}
 		</section>
 		<footer class="site-footer">Songbook</footer>
 	</main>

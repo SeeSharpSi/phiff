@@ -31,6 +31,7 @@ Add a `lower-case-hyphenated-slug.json` file to `songs/` and rebuild. Example sc
 {
   "title": "Song title",
   "author": "Author name",
+  "tags": ["grace", "communion"],
   "parts": {
     "v1": {"label": "Verse 1", "lines": ["First line", "Second line"]},
     "ch": {"label": "Chorus", "lines": ["Chorus line"]}
@@ -39,7 +40,7 @@ Add a `lower-case-hyphenated-slug.json` file to `songs/` and rebuild. Example sc
 }
 ```
 
-`author` is optional. `parts` maps arbitrary IDs to displayed labels and line arrays. `order` selects parts and controls display order; repeated IDs repeat a part. Unknown part IDs, empty parts/order, missing titles, invalid JSON, and noncanonical filenames stop startup with filename context. Song route uses filename slug, e.g. `amazing-grace.json` is `/amazing-grace`.
+`author` and `tags` are optional. Tags feed the home page filter; selecting multiple tags matches songs with any selected tag. `parts` maps arbitrary IDs to displayed labels and line arrays. `order` selects parts and controls display order; repeated IDs repeat a part. Unknown part IDs, empty parts/order, missing titles, invalid JSON, and noncanonical filenames stop startup with filename context. Song route uses filename slug, e.g. `amazing-grace.json` is `/amazing-grace`.
 
 Each part's `lines` may mix plain strings and arrays of words. Word arrays display with words joined by single spaces. A song with chord annotations must include its original top-level `key`. Optional `chords` is a two-dimensional array aligned by line and, for word-array lines, by word:
 

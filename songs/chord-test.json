@@ -1,6 +1,7 @@
 {
   "title": "Chord Test",
   "key": "C",
+  "tags": ["test", "chords"],
   "parts": {
     "verse": {
       "label": "Verse",

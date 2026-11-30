@@ -74,7 +74,8 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var page templ.Component
 	title := "Songs"
 	if r.URL.Path == "/" {
-		page = templates.SongList(a.songs)
+		selectedTags := r.URL.Query()["tag"]
+		page = templates.SongList(song.FilterByTags(a.songs, selectedTags), song.AllTags(a.songs), selectedTags)
 	} else {
 		slug := strings.TrimPrefix(r.URL.Path, "/")
 		if slug == "" || strings.Contains(slug, "/") || strings.Contains(slug, ".") {
