@@ -1,7 +1,8 @@
 (() => {
 	const MAX_DURATION = 2250;
 	const SONG_MAX_DURATION = 500;
-	const FADE_DURATION = 180;
+	const FADE_DURATION = 300;
+	const FADE_START_DELAY = 100;
 	const FADE_STAGGER = 150;
 	const FADE_ROLL_DELAY = FADE_DURATION * 0.2;
 	const LETTER_STAGGER = 200;
@@ -97,7 +98,7 @@
 				[{ opacity: 0 }, { opacity: 1 }],
 				{
 					duration: FADE_DURATION,
-					delay: entryIndex * FADE_STAGGER,
+					delay: FADE_START_DELAY + entryIndex * FADE_STAGGER,
 					easing: "ease-out",
 					fill: "backwards",
 				},
@@ -136,7 +137,7 @@
 			}));
 			for (const item of controllers) remember(item.host, item.controller);
 
-			startControllers(controllers, entryIndex * FADE_STAGGER + FADE_ROLL_DELAY, SONG_LETTER_STAGGER);
+			startControllers(controllers, FADE_START_DELAY + entryIndex * FADE_STAGGER + FADE_ROLL_DELAY, SONG_LETTER_STAGGER);
 		});
 	};
 
