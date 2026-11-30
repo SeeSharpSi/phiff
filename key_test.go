@@ -17,7 +17,7 @@ func TestKeySelectorAndTranspositionResponses(t *testing.T) {
 	}{
 		{name: "original key selected", path: "/amazing-grace", want: `value="G" selected>`, status: http.StatusOK},
 		{name: "selected key and transposed chord", path: "/amazing-grace?key=C", want: `value="C" selected>`, status: http.StatusOK},
-		{name: "htmx partial lyrics target", path: "/amazing-grace?key=C", hxRequest: "true", want: `<article id="song-lyrics"`, status: http.StatusOK, unwanted: "<!doctype html>"},
+		{name: "htmx partial lyrics target", path: "/amazing-grace?key=C", hxRequest: "true", want: `<div id="song-lyrics"`, status: http.StatusOK, unwanted: "<!doctype html>"},
 		{name: "history restore full page", path: "/amazing-grace?key=C", hxRequest: "true", history: "true", want: `value="C" selected>`, status: http.StatusOK},
 	}
 	for _, tt := range tests {
@@ -71,6 +71,27 @@ func TestChordToggleDefaultsOffAndPreservesSpacing(t *testing.T) {
 				t.Fatalf("chord markup missing: %s", body)
 			}
 		})
+	}
+}
+
+func TestSongPageIncludesAllKeyVariants(t *testing.T) {
+	handler := testApp(t)
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/amazing-grace", nil))
+	body := res.Body.String()
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET /amazing-grace = %d", res.Code)
+	}
+	if got := strings.Count(body, `data-lyrics-key="`); got != 12 {
+		t.Fatalf("key variants = %d, want 12", got)
+	}
+	for _, key := range []string{"C", "D", "G"} {
+		if !strings.Contains(body, `data-lyrics-key="`+key+`"`) {
+			t.Errorf("missing lyrics variant %s", key)
+		}
+	}
+	if strings.Contains(body, `hx-get="/amazing-grace"`) {
+		t.Fatalf("key selector still requests backend transposition")
 	}
 }
 

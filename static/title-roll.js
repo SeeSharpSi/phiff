@@ -1,5 +1,5 @@
 (() => {
-	const MAX_DURATION = 750;
+	const MAX_DURATION = 2250;
 	const SONG_MAX_DURATION = 500;
 	const FADE_DURATION = 180;
 	const FADE_STAGGER = 60;
@@ -78,8 +78,7 @@
 		});
 	};
 
-	const initSongNames = () => {
-		if (!window.RollingNumber) return;
+	const initSongNames = () => {		if (!window.RollingNumber) return;
 		const entries = [...document.querySelectorAll(".song-list li")];
 		entries.forEach((entry, entryIndex) => {
 			const name = entry.querySelector("[data-rolling-name]");
@@ -140,8 +139,46 @@
 		});
 	};
 
+	const syncChordVisibility = () => {
+		const toggle = document.querySelector("#show-chords");
+		if (!toggle) return;
+		for (const lyrics of document.querySelectorAll("#song-lyrics .lyrics")) {
+			lyrics.classList.toggle("chords-hidden", !toggle.checked);
+		}
+	};
+
+	const updateSongURL = () => {
+		const selector = document.querySelector("#song-key");
+		const toggle = document.querySelector("#show-chords");
+		const url = new URL(window.location.href);
+		if (selector) url.searchParams.set("key", selector.value);
+		if (toggle?.checked) url.searchParams.set("chords", "on");
+		else url.searchParams.delete("chords");
+		window.history.replaceState(null, "", url);
+	};
+
+	const selectKey = (key) => {
+		for (const lyrics of document.querySelectorAll("#song-lyrics [data-lyrics-key]")) {
+			lyrics.classList.toggle("is-selected", lyrics.dataset.lyricsKey === key);
+		}
+	};
+
+	const initKeySelector = () => {
+		const selector = document.querySelector("#song-key");
+		if (!selector) return;
+		selectKey(selector.value);
+		if (selector.dataset.bound) return;
+		selector.dataset.bound = "true";
+		selector.addEventListener("change", () => {
+			selectKey(selector.value);
+			updateSongURL();
+		});
+	};
+
 	const init = () => {
 		destroyDisconnected();
+		syncChordVisibility();
+		initKeySelector();
 		if (REDUCED_MOTION) return;
 		initTitle();
 		initSongNames();
@@ -152,7 +189,22 @@
 	} else {
 		init();
 	}
+	document.addEventListener("change", (event) => {
+		if (event.target instanceof HTMLInputElement && event.target.id === "show-chords") {
+			syncChordVisibility();
+			updateSongURL();
+		}
+	});
 	document.addEventListener("htmx:after:settle", () => {
 		requestAnimationFrame(init);
 	});
+	document.addEventListener(
+		"pointerdown",
+		(event) => {
+			const filter = document.querySelector(".tag-filter[open]");
+			if (!filter || filter.contains(event.target)) return;
+			filter.open = false;
+		},
+		true,
+	);
 })();

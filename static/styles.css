@@ -237,6 +237,10 @@ a:focus-visible {
 .lyrics {
 	max-width: 620px;
 	margin-inline: auto;
+
+	&:not(.is-selected) {
+		display: none;
+	}
 }
 
 .lyric-part {
@@ -283,7 +287,11 @@ a:focus-visible {
 }
 
 .lyrics.chords-hidden .lyric-chord {
-	visibility: hidden;
+	display: none;
+}
+
+.lyrics.chords-hidden .lyric-text {
+	line-height: inherit;
 }
 
 .site-footer {
@@ -321,11 +329,14 @@ a:focus-visible {
 
 .key-selector {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	gap: 10px;
 	color: var(--color-foreground);
 	font-weight: 650;
+
+	& .key-form {
+		display: flex;
+	}
 
 	& select {
 		min-height: 34px;

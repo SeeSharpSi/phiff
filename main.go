@@ -98,14 +98,30 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		title = item.Title
 		selectedKey := r.URL.Query().Get("key")
 		if selectedKey != "" {
-			transposed, err := item.Transpose(selectedKey)
-			if err != nil {
+			if _, err := item.Transpose(selectedKey); err != nil {
 				http.Error(w, "invalid key", http.StatusBadRequest)
 				return
 			}
-			item = transposed
 		}
-		page = templates.SongPage(item, item.KeyOptions(selectedKey), r.URL.Query().Get("chords") == "on")
+		keyOptions := item.KeyOptions(selectedKey)
+		variants := make([]templates.LyricsVariant, 0, len(keyOptions))
+		if len(keyOptions) == 0 {
+			variants = append(variants, templates.LyricsVariant{Song: item, Selected: true})
+		} else {
+			for _, option := range keyOptions {
+				transposed, err := item.Transpose(option.Value)
+				if err != nil {
+					http.Error(w, "render page", http.StatusInternalServerError)
+					return
+				}
+				variants = append(variants, templates.LyricsVariant{
+					Key:      option.Value,
+					Song:     transposed,
+					Selected: option.Selected,
+				})
+			}
+		}
+		page = templates.SongPage(item, keyOptions, r.URL.Query().Get("chords") == "on", variants)
 	}
 
 	fragment := r.Header.Get("HX-Request") == "true" &&
