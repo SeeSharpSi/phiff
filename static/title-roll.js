@@ -3,6 +3,7 @@
 	const SONG_MAX_DURATION = 500;
 	const FADE_DURATION = 180;
 	const FADE_STAGGER = 60;
+	const LETTER_STAGGER = 200;
 	const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const ALPHABETS = {
 		lower: " abcdefghijklmnopqrstuvwxyz",
@@ -44,6 +45,16 @@
 			}, 100);
 		});
 
+	const startControllers = (controllers, baseDelay = 0) => {
+		Promise.all(controllers.map((item) => whenReady(item.host))).then(() => {
+			controllers.forEach((item, index) => {
+				setTimeout(() => {
+					item.controller.update({ text: item.target });
+				}, baseDelay + index * LETTER_STAGGER);
+			});
+		});
+	};
+
 	const initTitle = () => {
 		const title = document.querySelector("[data-rolling-title]");
 		if (!title || title.dataset.rollingInitialized || !window.RollingNumber) return;
@@ -66,16 +77,11 @@
 				text: " ",
 				charset: item.charset,
 				duration: Math.round((MAX_DURATION * item.index) / maxIndex),
-				rollEasing: "linear",
 			}),
 		}));
 		for (const item of controllers) remember(item.host, item.controller);
 
-		Promise.all(items.map((item) => whenReady(item.element))).then(() => {
-			for (const item of controllers) {
-				item.controller.update({ text: item.target });
-			}
-		});
+		startControllers(controllers);
 	};
 
 	const initSongNames = () => {		if (!window.RollingNumber) return;
@@ -124,18 +130,11 @@
 					text: " ",
 					charset: item.charset,
 					duration: Math.round((SONG_MAX_DURATION * item.index) / 26),
-					rollEasing: "linear",
 				}),
 			}));
 			for (const item of controllers) remember(item.host, item.controller);
 
-			Promise.all(items.map((item) => whenReady(item.element))).then(() => {
-				setTimeout(() => {
-					for (const item of controllers) {
-						item.controller.update({ text: item.target });
-					}
-				}, entryIndex * FADE_STAGGER);
-			});
+			startControllers(controllers, entryIndex * FADE_STAGGER);
 		});
 	};
 
