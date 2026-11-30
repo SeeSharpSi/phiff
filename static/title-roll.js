@@ -1,7 +1,7 @@
 (() => {
 	const MAX_DURATION = 2250;
 	const FADE_DURATION = 450;
-	const FADE_START_DELAY = 100;
+	const FADE_START_DELAY = 0;
 	const FADE_STAGGER = 50;
 	const LETTER_STAGGER = 200;
 	const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -85,14 +85,13 @@
 	};
 
 	const initSongFades = () => {
+		const animations = [];
 		const entries = [...document.querySelectorAll(".song-list li")];
 		entries.forEach((entry, entryIndex) => {
-			if (entry.dataset.fadeInitialized) return;
 			const box = entry.querySelector(".song-link");
 			if (!box) return;
-			entry.dataset.fadeInitialized = "true";
 			const color = getComputedStyle(box).borderTopColor;
-			box.animate(
+			const animation = box.animate(
 				[
 					{
 						borderTopColor: "transparent",
@@ -114,7 +113,14 @@
 					fill: "backwards",
 				},
 			);
+			animation.pause();
+			animations.push(animation);
 		});
+		const play = () => {
+			for (const animation of animations) animation.play();
+		};
+		if (document.readyState === "complete") play();
+		else window.addEventListener("load", play, { once: true });
 	};
 
 	const syncChordVisibility = () => {
@@ -159,13 +165,17 @@
 		initKeySelector();
 		if (REDUCED_MOTION) return;
 		initTitle();
-		initSongFades();
+	};
+
+	const boot = () => {
+		init();
+		if (!REDUCED_MOTION) initSongFades();
 	};
 
 	if (document.readyState === "loading") {
-		document.addEventListener("DOMContentLoaded", init, { once: true });
+		document.addEventListener("DOMContentLoaded", boot, { once: true });
 	} else {
-		init();
+		boot();
 	}
 	document.addEventListener("change", (event) => {
 		if (event.target instanceof HTMLInputElement && event.target.id === "show-chords") {
