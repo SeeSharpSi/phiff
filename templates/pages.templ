@@ -99,7 +99,13 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool, 
 			}
 		</div>
 		<footer class="site-footer song-footer">
-			<a class="home-link" href="/" hx-get="/" hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">Home</a>
+			<div class="song-footer-left">
+				<a class="home-link" href="/" hx-get="/" hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">Home</a>
+				<div class="font-controls" role="group" aria-label="Lyrics font size">
+					<button class="font-button" type="button" data-font-action="decrease" aria-label="Decrease lyric font size" aria-controls="song-lyrics">-</button>
+					<button class="font-button" type="button" data-font-action="increase" aria-label="Increase lyric font size" aria-controls="song-lyrics">+</button>
+				</div>
+			</div>
 			if len(keyOptions) > 0 {
 				<div class="key-selector">
 					<label class="chord-toggle">

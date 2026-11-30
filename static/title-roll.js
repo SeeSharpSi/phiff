@@ -131,8 +131,7 @@
 		}
 	};
 
-	const updateSongURL = () => {
-		const selector = document.querySelector("#song-key");
+	const updateSongURL = () => {		const selector = document.querySelector("#song-key");
 		const toggle = document.querySelector("#show-chords");
 		const url = new URL(window.location.href);
 		if (selector) url.searchParams.set("key", selector.value);
@@ -159,6 +158,15 @@
 		});
 	};
 
+	const adjustLyricsFont = (direction) => {
+		const lyrics = document.querySelector("#song-lyrics");
+		if (!lyrics) return;
+		const current = Number(lyrics.dataset.fontScale ?? "1");
+		const next = Math.min(1.6, Math.max(0.8, current + direction * 0.1));
+		lyrics.dataset.fontScale = String(next);
+		lyrics.style.setProperty("--lyrics-size", `${next}em`);
+	};
+
 	const init = () => {
 		destroyDisconnected();
 		syncChordVisibility();
@@ -182,6 +190,11 @@
 			syncChordVisibility();
 			updateSongURL();
 		}
+	});
+	document.addEventListener("click", (event) => {
+		const button = event.target.closest?.("[data-font-action]");
+		if (!button) return;
+		adjustLyricsFont(button.dataset.fontAction === "increase" ? 1 : -1);
 	});
 	document.addEventListener("htmx:after:settle", () => {
 		requestAnimationFrame(init);
