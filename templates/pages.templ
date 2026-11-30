@@ -98,14 +98,12 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool) 
 				<form class="key-selector" method="get" action={ "/" + item.Slug } hx-get={ "/" + item.Slug } hx-trigger="change" hx-target="#song-lyrics" hx-select="#song-lyrics" hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace" hx-status:400="swap:none">
 					<label class="chord-toggle">
 						if chordsVisible {
-							<input id="show-chords" type="checkbox" name="chords" value="on" checked />
+							<input id="show-chords" type="checkbox" name="chords" value="on" checked aria-label="Show chords" />
 						} else {
-							<input id="show-chords" type="checkbox" name="chords" value="on" />
+							<input id="show-chords" type="checkbox" name="chords" value="on" aria-label="Show chords" />
 						}
-						<span>Chords</span>
 					</label>
-					<label for="song-key">Key</label>
-					<select id="song-key" name="key">
+					<select id="song-key" name="key" aria-label="Key">
 						for _, option := range keyOptions {
 							if option.Selected {
 								<option value={ option.Value } selected>{ option.Label }</option>
