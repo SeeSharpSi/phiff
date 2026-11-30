@@ -61,8 +61,7 @@ a:focus-visible {
 	line-height: 1.3;
 }
 
-.title-letter,
-.roll-letter {
+.title-letter {
 	display: inline-block;
 	--rn-mask: none;
 }

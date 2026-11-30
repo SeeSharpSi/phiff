@@ -1,12 +1,9 @@
 (() => {
 	const MAX_DURATION = 2250;
-	const SONG_MAX_DURATION = 500;
 	const FADE_DURATION = 300;
 	const FADE_START_DELAY = 100;
 	const FADE_STAGGER = 50;
-	const FADE_ROLL_DELAY = FADE_DURATION * 0.2;
 	const LETTER_STAGGER = 200;
-	const SONG_LETTER_STAGGER = 20;
 	const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const ALPHABETS = {
 		lower: " abcdefghijklmnopqrstuvwxyz",
@@ -48,12 +45,12 @@
 			}, 100);
 		});
 
-	const startControllers = (controllers, baseDelay = 0, letterStagger = LETTER_STAGGER) => {
+	const startControllers = (controllers) => {
 		Promise.all(controllers.map((item) => whenReady(item.host))).then(() => {
 			controllers.forEach((item, index) => {
 				setTimeout(() => {
 					item.controller.update({ text: item.target });
-				}, baseDelay + index * letterStagger);
+				}, index * LETTER_STAGGER);
 			});
 		});
 	};
@@ -87,13 +84,11 @@
 		startControllers(controllers);
 	};
 
-	const initSongNames = () => {		if (!window.RollingNumber) return;
+	const initSongFades = () => {
 		const entries = [...document.querySelectorAll(".song-list li")];
 		entries.forEach((entry, entryIndex) => {
-			const name = entry.querySelector("[data-rolling-name]");
-			if (!name || name.dataset.rollingInitialized) return;
-			name.dataset.rollingInitialized = "true";
-
+			if (entry.dataset.fadeInitialized) return;
+			entry.dataset.fadeInitialized = "true";
 			entry.animate(
 				[{ opacity: 0 }, { opacity: 1 }],
 				{
@@ -103,41 +98,6 @@
 					fill: "backwards",
 				},
 			);
-
-			const text = name.textContent;
-			name.setAttribute("aria-label", text);
-			name.textContent = "";
-			const items = [];
-			for (const character of text) {
-				if (!/[A-Za-z]/.test(character)) {
-					name.append(document.createTextNode(character));
-					continue;
-				}
-				const charset =
-					character === character.toLowerCase() ? ALPHABETS.lower : ALPHABETS.upper;
-				const element = document.createElement("span");
-				element.className = "roll-letter";
-				name.append(element);
-				items.push({
-					element,
-					target: character,
-					charset,
-					index: charset.indexOf(character),
-				});
-			}
-
-			const controllers = items.map((item) => ({
-				host: item.element,
-				target: item.target,
-				controller: window.RollingNumber.createRollingText(item.element, {
-					text: " ",
-					charset: item.charset,
-					duration: Math.round((SONG_MAX_DURATION * item.index) / 26),
-				}),
-			}));
-			for (const item of controllers) remember(item.host, item.controller);
-
-			startControllers(controllers, FADE_START_DELAY + entryIndex * FADE_STAGGER + FADE_ROLL_DELAY, SONG_LETTER_STAGGER);
 		});
 	};
 
@@ -183,7 +143,7 @@
 		initKeySelector();
 		if (REDUCED_MOTION) return;
 		initTitle();
-		initSongNames();
+		initSongFades();
 	};
 
 	if (document.readyState === "loading") {
