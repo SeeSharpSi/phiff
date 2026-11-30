@@ -8,6 +8,20 @@
 		lower: " abcdefghijklmnopqrstuvwxyz",
 		upper: " ABCDEFGHIJKLMNOPQRSTUVWXYZ",
 	};
+	const activeControllers = [];
+
+	const remember = (host, controller) => {
+		activeControllers.push({ host, controller });
+	};
+
+	const destroyDisconnected = () => {
+		for (let index = activeControllers.length - 1; index >= 0; index--) {
+			const item = activeControllers[index];
+			if (item.host.isConnected) continue;
+			item.controller.destroy();
+			activeControllers.splice(index, 1);
+		}
+	};
 
 	const whenReady = (element) =>
 		new Promise((resolve) => {
@@ -46,6 +60,7 @@
 		const maxIndex = Math.max(...items.map((item) => item.index), 1);
 
 		const controllers = items.map((item) => ({
+			host: item.element,
 			target: item.target,
 			controller: window.RollingNumber.createRollingText(item.element, {
 				text: " ",
@@ -54,6 +69,7 @@
 				rollEasing: "linear",
 			}),
 		}));
+		for (const item of controllers) remember(item.host, item.controller);
 
 		Promise.all(items.map((item) => whenReady(item.element))).then(() => {
 			for (const item of controllers) {
@@ -103,6 +119,7 @@
 			}
 
 			const controllers = items.map((item) => ({
+				host: item.element,
 				target: item.target,
 				controller: window.RollingNumber.createRollingText(item.element, {
 					text: " ",
@@ -111,6 +128,7 @@
 					rollEasing: "linear",
 				}),
 			}));
+			for (const item of controllers) remember(item.host, item.controller);
 
 			Promise.all(items.map((item) => whenReady(item.element))).then(() => {
 				setTimeout(() => {
@@ -123,6 +141,7 @@
 	};
 
 	const init = () => {
+		destroyDisconnected();
 		if (REDUCED_MOTION) return;
 		initTitle();
 		initSongNames();
@@ -133,4 +152,7 @@
 	} else {
 		init();
 	}
+	document.addEventListener("htmx:after:settle", () => {
+		requestAnimationFrame(init);
+	});
 })();
