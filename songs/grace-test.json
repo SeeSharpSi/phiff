@@ -1,0 +1,30 @@
+{
+  "title": "Grace Test",
+  "key": "C",
+  "tags": ["grace", "test", "demo"],
+  "parts": {
+    "v1": {
+      "label": "Verse 1",
+      "lines": [
+        ["Grace", "is", "the", "ground", "we", "stand"],
+        ["Mercy", "meets", "us", "here"]
+      ],
+      "chords": [
+        ["C", null, "F", "C", null, "G"],
+        [null, "Am", "F", null]
+      ]
+    },
+    "ch": {
+      "label": "Chorus",
+      "lines": [
+        ["Your", "love", "will", "hold", "us"],
+        ["Your", "peace", "will", "lead", "us"]
+      ],
+      "chords": [
+        ["F", "C/E", null, "G", null],
+        [null, "Am7", "F", "G", null]
+      ]
+    }
+  },
+  "order": ["v1", "ch", "v1", "ch"]
+}

@@ -1,0 +1,21 @@
+{
+  "title": "Chord Test Two",
+  "key": "D",
+  "tags": ["test", "chords"],
+  "parts": {
+    "verse": {
+      "label": "Verse",
+      "lines": [
+        ["Praise", "the", "morning", "light"],
+        ["Every", "voice", "is", "found"],
+        ["Lift", "the", "name", "on", "high"]
+      ],
+      "chords": [
+        ["D", null, "G", null],
+        [null, "Bm", "A", null],
+        ["G", "D/F#", "Em7", null, "A"]
+      ]
+    }
+  },
+  "order": ["verse"]
+}

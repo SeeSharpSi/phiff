@@ -1,0 +1,14 @@
+{
+  "title": "Plain Lyric Test",
+  "tags": ["test", "plain"],
+  "parts": {
+    "verse": {
+      "label": "Verse",
+      "lines": [
+        "This song has no chord annotations.",
+        "It is here to demonstrate the unfiltered list."
+      ]
+    }
+  },
+  "order": ["verse"]
+}

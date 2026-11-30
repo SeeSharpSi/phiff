@@ -1,0 +1,30 @@
+{
+  "title": "Chord Test Three",
+  "key": "G",
+  "tags": ["test", "chords", "demo"],
+  "parts": {
+    "v1": {
+      "label": "Verse 1",
+      "lines": [
+        ["Steady", "hands", "and", "open", "hearts"],
+        ["Sing", "the", "song", "again"]
+      ],
+      "chords": [
+        ["G", null, "C", "G", null],
+        [null, "Em", "D", null]
+      ]
+    },
+    "ch": {
+      "label": "Chorus",
+      "lines": [
+        ["All", "together", "now"],
+        ["Lift", "a", "joyful", "sound"]
+      ],
+      "chords": [
+        ["C", "G/B", "D"],
+        [null, "Em7", "C", "D"]
+      ]
+    }
+  },
+  "order": ["v1", "ch", "v1", "ch"]
+}
