@@ -324,6 +324,12 @@ a:focus-visible {
 	color: var(--color-accent);
 	font-weight: 650;
 	text-decoration: none;
+	transition: background-color 120ms ease, color 120ms ease;
+
+	&:hover {
+		background: var(--color-accent);
+		color: var(--color-background);
+	}
 }
 
 .key-selector {
