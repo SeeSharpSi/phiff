@@ -46,6 +46,34 @@ func TestKeySelectorAndTranspositionResponses(t *testing.T) {
 	}
 }
 
+func TestChordToggleDefaultsOffAndPreservesSpacing(t *testing.T) {
+	handler := testApp(t)
+	for _, tt := range []struct {
+		name, path string
+		hidden     bool
+		checked    bool
+	}{
+		{name: "default off", path: "/amazing-grace", hidden: true},
+		{name: "explicit on", path: "/amazing-grace?chords=on", checked: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			body := res.Body.String()
+			if res.Code != http.StatusOK || strings.Contains(body, `class="lyrics chords-hidden"`) != tt.hidden {
+				t.Fatalf("hidden class mismatch: status=%d body=%s", res.Code, body)
+			}
+			checked := strings.Contains(body, `<input id="show-chords" type="checkbox" name="chords" value="on" checked`)
+			if checked != tt.checked {
+				t.Fatalf("checked state = %v, want %v", checked, tt.checked)
+			}
+			if !strings.Contains(body, `class="lyric-chord"`) {
+				t.Fatalf("chord markup missing: %s", body)
+			}
+		})
+	}
+}
+
 func TestKeySelectorSelectsOriginalModeKey(t *testing.T) {
 	bflat := "Bb"
 	item := song.Song{

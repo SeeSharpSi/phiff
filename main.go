@@ -82,7 +82,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			item = transposed
 		}
-		page = templates.SongPage(item, item.KeyOptions(selectedKey))
+		page = templates.SongPage(item, item.KeyOptions(selectedKey), r.URL.Query().Get("chords") == "on")
 	}
 
 	fragment := r.Header.Get("HX-Request") == "true" &&

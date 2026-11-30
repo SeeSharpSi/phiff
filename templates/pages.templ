@@ -55,7 +55,7 @@ templ SongList(songs []song.Song) {
 	</main>
 }
 
-templ SongPage(item song.Song, keyOptions []song.KeyOption) {
+templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool) {
 	<main id="content" class="page song-page">
 		<header class="page-header song-header">
 			<p class="eyebrow">Song</p>
@@ -64,7 +64,7 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption) {
 				<p class="song-author">{ item.Author }</p>
 			}
 		</header>
-		<article id="song-lyrics" class="lyrics" aria-label={ item.Title }>
+		<article id="song-lyrics" class={ "lyrics", templ.KV("chords-hidden", !chordsVisible) } aria-label={ item.Title }>
 			for _, key := range item.Order {
 				{{ part := item.Parts[key] }}
 				<section class="lyric-part">
@@ -95,7 +95,15 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption) {
 		</article>
 		<footer class="site-footer">
 			if len(keyOptions) > 0 {
-				<form class="key-selector" method="get" action={ "/" + item.Slug } hx-get={ "/" + item.Slug } hx-trigger="change, submit" hx-target="#song-lyrics" hx-select="#song-lyrics" hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace" hx-status:400="swap:none">
+				<form class="key-selector" method="get" action={ "/" + item.Slug } hx-get={ "/" + item.Slug } hx-trigger="change" hx-target="#song-lyrics" hx-select="#song-lyrics" hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace" hx-status:400="swap:none">
+					<label class="chord-toggle">
+						if chordsVisible {
+							<input id="show-chords" type="checkbox" name="chords" value="on" checked />
+						} else {
+							<input id="show-chords" type="checkbox" name="chords" value="on" />
+						}
+						<span>Chords</span>
+					</label>
 					<label for="song-key">Key</label>
 					<select id="song-key" name="key">
 						for _, option := range keyOptions {
@@ -106,7 +114,6 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption) {
 							}
 						}
 					</select>
-					<button type="submit">Apply</button>
 				</form>
 			}
 			<a class="back-link" href="/" hx-get="/" hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">All songs</a>

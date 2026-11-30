@@ -152,6 +152,14 @@ a:focus-visible {
 	line-height: 1.15;
 }
 
+.lyric-text {
+	line-height: 1;
+}
+
+.lyrics.chords-hidden .lyric-chord {
+	visibility: hidden;
+}
+
 .site-footer {
 	margin-top: 52px;
 	border-top: 1px solid var(--color-border);
@@ -176,8 +184,7 @@ a:focus-visible {
 	color: var(--color-foreground);
 	font-weight: 650;
 
-	& select,
-	& button {
+	& select {
 		min-height: 40px;
 		border: 1px solid var(--color-border);
 		border-radius: 0;
@@ -187,9 +194,36 @@ a:focus-visible {
 		font: inherit;
 	}
 
-	& button {
+	& .chord-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
 		cursor: pointer;
-		font-weight: 650;
+
+		& input {
+			display: grid;
+			width: 18px;
+			height: 18px;
+			margin: 0;
+			border: 1px solid var(--color-border);
+			background: var(--color-background);
+			appearance: none;
+			cursor: pointer;
+			place-content: center;
+		}
+
+		& input::before {
+			width: 10px;
+			height: 10px;
+			background: var(--color-accent);
+			content: "";
+			transform: scale(0);
+			transition: transform 100ms ease;
+		}
+
+		& input:checked::before {
+			transform: scale(1);
+		}
 	}
 
 	& :focus-visible {
