@@ -173,6 +173,13 @@ func TestStaticAssetsAndEscapedContent(t *testing.T) {
 		}
 	}
 
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := res.Body.String()
+	if !strings.Contains(body, "/static/styles.css?v=") || !strings.Contains(body, "/static/htmx.min.js?v=") {
+		t.Fatalf("static assets are not versioned: %s", body)
+	}
+
 	item := song.Song{Slug: "escaped", Title: `<script>alert("x")</script>`, Parts: map[string]song.Part{
 		"v": {Label: "Verse", Lines: []string{`<img src=x onerror=alert(1)>`}, WordLines: [][]string{{`<img src=x onerror=alert(1)>`}}, Chords: [][]*string{{ptr(`<svg onload=alert(1)>`)}}},
 	}, Order: []string{"v"}}
@@ -180,7 +187,7 @@ func TestStaticAssetsAndEscapedContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res := httptest.NewRecorder()
+	res = httptest.NewRecorder()
 	application.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/escaped", nil))
 	if res.Code != http.StatusOK || strings.Contains(res.Body.String(), `<script>alert`) || strings.Contains(res.Body.String(), `<img src=x`) || strings.Contains(res.Body.String(), `<svg onload`) {
 		t.Fatalf("unescaped output: %s", res.Body.String())

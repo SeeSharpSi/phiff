@@ -2,7 +2,7 @@ package templates
 
 import "worship-site/internal/song"
 
-templ FullPage(title string, content templ.Component) {
+templ FullPage(title string, content templ.Component, staticVersion string) {
 	<!doctype html>
 	<html lang="en">
 		<head>
@@ -10,11 +10,11 @@ templ FullPage(title string, content templ.Component) {
 			<meta name="viewport" content="width=device-width, initial-scale=1" />
 			<meta name="htmx-config" content="includeIndicatorCSS:false" />
 			<title>{ title } · Songbook</title>
-			<link rel="stylesheet" href="/static/styles.css" />
+			<link rel="stylesheet" href={ "/static/styles.css?v=" + staticVersion } />
 		</head>
 		<body>
 			@content
-			<script src="/static/htmx.min.js"></script>
+			<script src={ "/static/htmx.min.js?v=" + staticVersion }></script>
 		</body>
 	</html>
 }

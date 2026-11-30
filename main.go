@@ -1,7 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -19,6 +21,18 @@ var staticFiles embed.FS
 
 //go:embed songs/*.json
 var songFiles embed.FS
+
+var staticVersion = func() string {
+	hash := sha256.New()
+	for _, name := range []string{"static/htmx.min.js", "static/styles.css"} {
+		data, err := staticFiles.ReadFile(name)
+		if err != nil {
+			panic(err)
+		}
+		_, _ = hash.Write(data)
+	}
+	return hex.EncodeToString(hash.Sum(nil))[:12]
+}()
 
 type app struct {
 	songs  []song.Song
@@ -88,7 +102,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	fragment := r.Header.Get("HX-Request") == "true" &&
 		r.Header.Get("HX-History-Restore-Request") != "true" &&
 		r.Header.Get("HX-Request-Type") == "partial"
-	component := templates.FullPage(title, page)
+	component := templates.FullPage(title, page, staticVersion)
 	if fragment {
 		component = templates.PageFragment(title, page)
 	}
