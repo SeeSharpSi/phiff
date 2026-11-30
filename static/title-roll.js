@@ -2,8 +2,10 @@
 	const MAX_DURATION = 2250;
 	const SONG_MAX_DURATION = 500;
 	const FADE_DURATION = 180;
-	const FADE_STAGGER = 60;
+	const FADE_STAGGER = 150;
+	const FADE_ROLL_DELAY = FADE_DURATION * 0.2;
 	const LETTER_STAGGER = 200;
+	const SONG_LETTER_STAGGER = 100;
 	const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const ALPHABETS = {
 		lower: " abcdefghijklmnopqrstuvwxyz",
@@ -45,12 +47,12 @@
 			}, 100);
 		});
 
-	const startControllers = (controllers, baseDelay = 0) => {
+	const startControllers = (controllers, baseDelay = 0, letterStagger = LETTER_STAGGER) => {
 		Promise.all(controllers.map((item) => whenReady(item.host))).then(() => {
 			controllers.forEach((item, index) => {
 				setTimeout(() => {
 					item.controller.update({ text: item.target });
-				}, baseDelay + index * LETTER_STAGGER);
+				}, baseDelay + index * letterStagger);
 			});
 		});
 	};
@@ -134,7 +136,7 @@
 			}));
 			for (const item of controllers) remember(item.host, item.controller);
 
-			startControllers(controllers, entryIndex * FADE_STAGGER);
+			startControllers(controllers, entryIndex * FADE_STAGGER + FADE_ROLL_DELAY, SONG_LETTER_STAGGER);
 		});
 	};
 
