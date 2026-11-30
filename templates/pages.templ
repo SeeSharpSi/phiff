@@ -73,7 +73,7 @@ templ SongList(songs []song.Song, tags []string, selectedTags []string) {
 					for _, item := range songs {
 						<li>
 							<a class="song-link" href={ "/" + item.Slug } hx-get={ "/" + item.Slug } hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">
-								<span>{ item.Title }</span>
+								<span class="song-title" data-rolling-name>{ item.Title }</span>
 								<span class="song-link-arrow" aria-hidden="true"></span>
 							</a>
 						</li>

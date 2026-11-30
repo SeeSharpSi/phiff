@@ -1,5 +1,9 @@
 (() => {
 	const MAX_DURATION = 750;
+	const SONG_MAX_DURATION = 500;
+	const FADE_DURATION = 180;
+	const FADE_STAGGER = 60;
+	const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const ALPHABETS = {
 		lower: " abcdefghijklmnopqrstuvwxyz",
 		upper: " ABCDEFGHIJKLMNOPQRSTUVWXYZ",
@@ -26,7 +30,7 @@
 			}, 100);
 		});
 
-	const init = () => {
+	const initTitle = () => {
 		const title = document.querySelector("[data-rolling-title]");
 		if (!title || title.dataset.rollingInitialized || !window.RollingNumber) return;
 		const letters = [...title.querySelectorAll("[data-letter]")];
@@ -47,6 +51,7 @@
 				text: " ",
 				charset: item.charset,
 				duration: Math.round((MAX_DURATION * item.index) / maxIndex),
+				rollEasing: "linear",
 			}),
 		}));
 
@@ -55,6 +60,72 @@
 				item.controller.update({ text: item.target });
 			}
 		});
+	};
+
+	const initSongNames = () => {
+		if (!window.RollingNumber) return;
+		const entries = [...document.querySelectorAll(".song-list li")];
+		entries.forEach((entry, entryIndex) => {
+			const name = entry.querySelector("[data-rolling-name]");
+			if (!name || name.dataset.rollingInitialized) return;
+			name.dataset.rollingInitialized = "true";
+
+			entry.animate(
+				[{ opacity: 0 }, { opacity: 1 }],
+				{
+					duration: FADE_DURATION,
+					delay: entryIndex * FADE_STAGGER,
+					easing: "ease-out",
+					fill: "backwards",
+				},
+			);
+
+			const text = name.textContent;
+			name.setAttribute("aria-label", text);
+			name.textContent = "";
+			const items = [];
+			for (const character of text) {
+				if (!/[A-Za-z]/.test(character)) {
+					name.append(document.createTextNode(character));
+					continue;
+				}
+				const charset =
+					character === character.toLowerCase() ? ALPHABETS.lower : ALPHABETS.upper;
+				const element = document.createElement("span");
+				element.className = "roll-letter";
+				name.append(element);
+				items.push({
+					element,
+					target: character,
+					charset,
+					index: charset.indexOf(character),
+				});
+			}
+
+			const controllers = items.map((item) => ({
+				target: item.target,
+				controller: window.RollingNumber.createRollingText(item.element, {
+					text: " ",
+					charset: item.charset,
+					duration: Math.round((SONG_MAX_DURATION * item.index) / 26),
+					rollEasing: "linear",
+				}),
+			}));
+
+			Promise.all(items.map((item) => whenReady(item.element))).then(() => {
+				setTimeout(() => {
+					for (const item of controllers) {
+						item.controller.update({ text: item.target });
+					}
+				}, entryIndex * FADE_STAGGER);
+			});
+		});
+	};
+
+	const init = () => {
+		if (REDUCED_MOTION) return;
+		initTitle();
+		initSongNames();
 	};
 
 	if (document.readyState === "loading") {

@@ -4,6 +4,8 @@ Vendored from [Rolling Number](https://rolling.kitlangton.dev), repository [kitl
 
 This bundle includes DOM-only `createRollingNumber` and `createRollingText` exports (plus `formatValue` and `FLAP_CHARSET`). React and Solid adapters are not included. Files: `rolling-number.min.js` (standalone browser IIFE, global `RollingNumber`) and `rolling-number.min.css` (library styles). Loading the script does not initialize any elements. No application UI behavior is enabled by vendoring these files.
 
+This local bundle adds a `rollEasing: "linear"` option for wheel motion. See `LOCAL_CHANGES.md` for the patch and rebuilt checksum.
+
 Example, after separately loading stylesheet and script:
 
 ```html
@@ -31,7 +33,7 @@ SHA256 for generated files at this revision:
 
 | File | SHA256 |
 | --- | --- |
-| `rolling-number.min.js` | `1a5f6aca8579e435f6ea8e2dba4cb58e436cb62983b0b23d3edacd7433030080` |
+| `rolling-number.min.js` | `b970b6600dd92ed80be1ba733a9ceedb7a4b8bfc02df60e621e39396cb7e4117` |
 | `rolling-number.min.css` | `0f0e51494f02df7e7709e8fc0d405951c2602b4c22c12fc893d56454c92d6643` |
 
 Source integrity hashes:
