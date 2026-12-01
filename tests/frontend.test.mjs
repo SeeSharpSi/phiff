@@ -9,18 +9,22 @@
 //   node --test tests/frontend.test.mjs
 //
 // If Playwright cannot be imported, every browser test is skipped. Unless
-// BASE_URL is set, the suite starts `go run .` on an ephemeral loopback port
-// and stops it when the run finishes.
+// BASE_URL is set, the suite copies the repository to a temporary directory,
+// replaces its songs directory with tests/fixtures/songs, starts `go run .`
+// there on an ephemeral loopback port, and removes the directory when the run
+// finishes.
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import test, { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const fixtureSongsDir = path.join(repoRoot, "tests", "fixtures", "songs");
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let chromium = null;
@@ -36,6 +40,7 @@ const browserTest = (name, fn) =>
 let baseURL = process.env.BASE_URL || "";
 let server = null;
 let browser = null;
+let tempRepo = "";
 
 const freePort = () =>
 	new Promise((resolve, reject) => {
@@ -47,47 +52,88 @@ const freePort = () =>
 		});
 	});
 
+const createFixtureRepo = () => {
+	const dir = mkdtempSync(path.join(os.tmpdir(), "worship-site-frontend-"));
+	try {
+		cpSync(repoRoot, dir, {
+			recursive: true,
+			filter: (source) => source !== path.join(repoRoot, ".git"),
+		});
+		rmSync(path.join(dir, "songs"), { recursive: true, force: true });
+		cpSync(fixtureSongsDir, path.join(dir, "songs"), { recursive: true });
+	} catch (error) {
+		rmSync(dir, { recursive: true, force: true });
+		throw error;
+	}
+	return dir;
+};
+
+const removeFixtureRepo = () => {
+	if (!tempRepo) return;
+	rmSync(tempRepo, { recursive: true, force: true });
+	tempRepo = "";
+};
+
+const stopServer = () => {
+	if (!server) return;
+	try {
+		process.kill(-server.pid, "SIGTERM");
+	} catch (error) {
+		try {
+			server.kill("SIGTERM");
+		} catch (error) {}
+	}
+	server = null;
+};
+
 before(async () => {
 	if (!chromium) return;
-	if (!baseURL) {
-		const port = await freePort();
-		baseURL = `http://127.0.0.1:${port}`;
-		server = spawn("go", ["run", ".", "-addr", `127.0.0.1:${port}`], {
-			cwd: repoRoot,
-			detached: process.platform !== "win32",
-			stdio: "ignore",
-		});
-		let started = false;
-		for (let attempt = 0; attempt < 120; attempt++) {
-			try {
-				const response = await fetch(`${baseURL}/healthz`);
-				if (response.ok) {
-					started = true;
-					break;
-				}
-			} catch (error) {}
-			await sleep(250);
+	try {
+		if (!baseURL) {
+			const port = await freePort();
+			baseURL = `http://127.0.0.1:${port}`;
+			tempRepo = createFixtureRepo();
+			server = spawn("go", ["run", ".", "-addr", `127.0.0.1:${port}`], {
+				cwd: tempRepo,
+				detached: process.platform !== "win32",
+				stdio: "ignore",
+			});
+			let started = false;
+			for (let attempt = 0; attempt < 120; attempt++) {
+				try {
+					const response = await fetch(`${baseURL}/healthz`);
+					if (response.ok) {
+						started = true;
+						break;
+					}
+				} catch (error) {}
+				await sleep(250);
+			}
+			if (!started) {
+				throw new Error(`worship-site did not start on ${baseURL}`);
+			}
 		}
-		if (!started) {
-			throw new Error(`worship-site did not start on ${baseURL}`);
-		}
+		const launch = { headless: true };
+		const executablePath =
+			process.env.CHROMIUM_PATH ||
+			(existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : "");
+		if (executablePath) launch.executablePath = executablePath;
+		browser = await chromium.launch(launch);
+	} catch (error) {
+		await browser?.close();
+		browser = null;
+		stopServer();
+		removeFixtureRepo();
+		throw error;
 	}
-	const launch = { headless: true };
-	const executablePath =
-		process.env.CHROMIUM_PATH ||
-		(existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : "");
-	if (executablePath) launch.executablePath = executablePath;
-	browser = await chromium.launch(launch);
 });
 
 after(async () => {
-	await browser?.close();
-	if (server) {
-		try {
-			process.kill(-server.pid, "SIGTERM");
-		} catch (error) {
-			server.kill("SIGTERM");
-		}
+	try {
+		await browser?.close();
+		stopServer();
+	} finally {
+		removeFixtureRepo();
 	}
 });
 

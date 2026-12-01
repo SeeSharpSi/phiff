@@ -1,0 +1,183 @@
+{
+  "title": "Jesus Have It All",
+  "author": "Jeremy Riddle",
+  "key": "D",
+  "parts": {
+    "intro": {
+      "label": "Intro",
+      "chordLines": [
+        ["D", "Aadd4/C#", "Em7", "G2", "D"]
+      ]
+    },
+    "v1": {
+      "label": "Verse 1",
+      "lines": [
+        ["Jesus,", "have", "my", "heart,", "my", "will,", "my", "soul"],
+        ["Jesus,", "have", "my", "hopes,", "my", "dreams,", "my", "world"],
+        ["With", "joy", "I", "lay", "it", "down"],
+        ["With", "joy", "I", "cast", "my", "crowns"],
+        ["Jesus,", "have", "it", "all"]
+      ],
+      "chords": [
+        [null, null, null, "D", null, null, null, null],
+        [null, null, null, "Aadd4/C#", null, null, null, null],
+        [null, null, null, null, null, "Em7"],
+        [null, null, null, null, null, "G2"],
+        [null, null, null, "D"]
+      ]
+    },
+    "v2": {
+      "label": "Verse 2",
+      "lines": [
+        ["To", "You", "I", "bring", "my", "praise,", "my", "lips,", "my", "song"],
+        ["A", "living", "sacrifice", "as", "one", "reborn"],
+        ["Your", "life", "is", "now", "my", "own"],
+        ["Your", "will", "is", "what", "I", "want"],
+        ["Jesus,", "have", "it", "all"]
+      ],
+      "chords": [
+        [null, null, null, null, "D", null, null, null, null, null],
+        [null, null, "Aadd4/C#", null, null, null],
+        [null, null, null, null, null, "Em7"],
+        [null, null, null, null, null, "G2"],
+        [null, null, null, "D"]
+      ]
+    },
+    "ch1": {
+      "label": "Chorus",
+      "lines": [
+        ["Jesus", "have", "it", "all"],
+        ["Jesus", "have", "it", "all"],
+        ["To", "You", "belongs", "the", "glory"],
+        ["The", "praise", "of", "all", "the", "world"],
+        ["Jesus", "have", "it", "all"],
+        ["Jesus", "have", "it", "all"],
+        ["All", "blessing", "and", "all", "honor"],
+        ["All", "majesty", "and", "awe"],
+        ["Jesus", "have", "it", "all"]
+      ],
+      "chords": [
+        [null, null, null, "G"],
+        [null, null, null, "Bm7"],
+        [null, null, null, null, "Asus4"],
+        [null, null, null, null, null, "Em7"],
+        [null, null, null, "G"],
+        [null, null, null, "Bm7"],
+        [null, null, null, null, "Asus4"],
+        [null, null, null, "Em7"],
+        [null, null, null, "D"]
+      ]
+    },
+    "v3": {
+      "label": "Verse 3",
+      "lines": [
+        ["Jesus,", "have", "Your", "church,", "Your", "love,", "Your", "bride"],
+        ["The", "joy", "for", "which", "You", "freely", "gave", "Your", "life"],
+        ["Radiant", "and", "white"],
+        ["Washed", "and", "purified"],
+        ["Jesus,", "have", "us", "all"]
+      ],
+      "chords": [
+        [null, null, null, "D", null, null, null, null],
+        [null, null, null, null, null, "Aadd4/C#", null, null, null],
+        [null, null, "Em7"],
+        [null, null, "G"],
+        [null, null, null, "D"]
+      ]
+    },
+    "v4": {
+      "label": "Verse 4",
+      "lines": [
+        ["Jesus,", "have", "Your", "worth,", "Your", "due,", "Your", "sum"],
+        ["The", "praise", "of", "every", "nation,", "tribe,", "and", "tongue"],
+        ["Let", "all", "that", "has", "been", "made"],
+        ["Glorify", "Your", "name"],
+        ["Jesus", "have", "it", "all"]
+      ],
+      "chords": [
+        [null, null, null, "D", null, null, null, null],
+        [null, null, null, "Aadd4/C#", null, null, null, null],
+        [null, null, null, null, null, "Em7"],
+        [null, null, "G"],
+        [null, null, null, "D"]
+      ]
+    },
+    "ch2": {
+      "label": "Chorus",
+      "lines": [
+        ["Jesus,", "have", "it", "all"],
+        ["Jesus,", "have", "it", "all"],
+        ["To", "You", "belongs", "the", "glory"],
+        ["The", "praise", "of", "all", "the", "world"],
+        ["Jesus,", "have", "it", "all"],
+        ["Jesus,", "have", "it", "all"],
+        ["All", "blessing", "and", "all", "honor"],
+        ["All", "majesty", "and", "awe"],
+        ["Jesus", "have", "it", "all"],
+        ["Jesus", "have", "it", "all"],
+        ["Jesus", "have", "it", "all"],
+        ["Jesus", "have", "it", "all"],
+        ["Jesus", "have", "it", "all"]
+      ],
+      "chords": [
+        [null, null, null, "G"],
+        [null, null, null, "Bm7"],
+        [null, null, null, null, "Asus4"],
+        [null, null, null, null, null, "Em7"],
+        [null, null, null, "G"],
+        [null, null, null, "Bm7"],
+        [null, null, null, null, "Asus4"],
+        [null, null, null, "Em7"],
+        [null, null, null, "G"],
+        [null, null, null, "Bm7"],
+        [null, null, null, "Asus4"],
+        [null, null, null, "Em7"],
+        [null, null, null, "D"]
+      ]
+    },
+    "instrumental": {
+      "label": "Instrumental",
+      "chordLines": [
+        ["G", "Bm7", "Asus4", "Em7"]
+      ]
+    },
+    "outro": {
+      "label": "Outro",
+      "lines": [
+        ["All", "my", "days"],
+        ["All", "my", "life"],
+        ["Have", "it", "all"],
+        ["All", "my", "days"],
+        ["All", "my", "life"],
+        ["Have", "it", "all,", "have", "it", "all"],
+        ["Have", "all", "my", "days"],
+        ["Take", "all", "my", "life"],
+        ["Have", "it", "all"],
+        ["Yes,", "all", "my", "days"],
+        ["All", "my", "life"],
+        ["Have", "it", "all"],
+        ["Jesus,", "have", "it", "all"],
+        ["Jesus,", "have", "it", "all"],
+        ["King", "Jesus,", "have", "it", "all"]
+      ],
+      "chords": [
+        [null, null, "G"],
+        [null, null, "Bm7"],
+        ["Asus4", null, "Em7"],
+        [null, null, "G"],
+        [null, null, "Bm7"],
+        ["Asus4", null, null, "Em7", null, null],
+        [null, null, null, "G"],
+        [null, null, null, "Bm7"],
+        ["Asus4", null, "Em7"],
+        [null, null, null, "G"],
+        [null, null, "Bm7"],
+        ["Asus4", null, "Em7"],
+        [null, null, null, "G2"],
+        ["G2", null, null, null],
+        ["G2", null, null, null, null]
+      ]
+    }
+  },
+  "order": ["intro", "v1", "v2", "ch1", "v3", "v4", "ch2", "instrumental", "outro"]
+}

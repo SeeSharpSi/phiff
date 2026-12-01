@@ -18,9 +18,11 @@ import (
 	"worship-site/internal/song"
 )
 
+const fixtureSongsDir = "tests/fixtures/songs"
+
 func testApp(t *testing.T) *app {
 	t.Helper()
-	songs, err := song.LoadDir("songs")
+	songs, err := song.LoadDir(fixtureSongsDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,17 +186,118 @@ func TestEmbeddedSongs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, slug := range []string{"amazing-grace", "chord-test"} {
-		found := false
+	if len(songs) != 1 || songs[0].Slug != "jesus-have-it-all" {
+		t.Fatalf("embedded songs = %+v, want exactly jesus-have-it-all", songs)
+	}
+	if songs[0].Title != "Jesus Have It All" {
+		t.Errorf("embedded song title = %q", songs[0].Title)
+	}
+	for _, fixture := range []string{"amazing-grace", "chord-test", "chord-test-two", "chord-test-three", "grace-test", "plain-test"} {
 		for _, item := range songs {
-			if item.Slug == slug {
-				found = true
-				break
+			if item.Slug == fixture {
+				t.Errorf("embedded songs still contain fixture slug %q", fixture)
 			}
 		}
-		if !found {
-			t.Errorf("embedded songs missing slug %q: %+v", slug, songs)
+	}
+}
+
+func TestEmbeddedSongRendersChordLinesAndKeyVariants(t *testing.T) {
+	songs, err := song.LoadFS(songFiles, "songs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := newApp(songs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, ok := handler.bySlug["jesus-have-it-all"]
+	if !ok {
+		t.Fatalf("embedded song missing from app: %+v", songs)
+	}
+	if len(view.options) != 12 || len(view.variants) != 12 {
+		t.Fatalf("cached variants = options %d, songs %d", len(view.options), len(view.variants))
+	}
+	if view.originalKey != "D" {
+		t.Fatalf("original key = %q, want D", view.originalKey)
+	}
+	original := view.variants["D"].Parts["intro"].ChordLines
+	if !reflect.DeepEqual(original, [][]string{{"D", "Aadd4/C#", "Em7", "G2", "D"}}) {
+		t.Fatalf("original intro chord lines = %#v", original)
+	}
+	for _, option := range view.options {
+		variant := view.variants[option.Value]
+		intro := variant.Parts["intro"].ChordLines
+		instrumental := variant.Parts["instrumental"].ChordLines
+		if len(intro) != 1 || len(intro[0]) != 5 || intro[0][0] != option.Value {
+			t.Fatalf("variant %q intro chord lines = %#v", option.Value, intro)
 		}
+		if len(instrumental) != 1 || len(instrumental[0]) != 4 {
+			t.Fatalf("variant %q instrumental chord lines = %#v", option.Value, instrumental)
+		}
+	}
+
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/jesus-have-it-all?chords=on", nil))
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET /jesus-have-it-all?chords=on = %d", res.Code)
+	}
+	body := res.Body.String()
+	for _, want := range []string{
+		`<select id="song-key" name="key" aria-label="Key">`,
+		`<option value="D" selected>`,
+		`<h2>Intro</h2>`,
+		`<span class="chord-token">D</span>`,
+		`<span class="chord-token">Aadd4/C#</span>`,
+		`<span class="chord-token">Em7</span>`,
+		`<span class="chord-token">G2</span>`,
+		`<h2>Instrumental</h2>`,
+		`<span class="chord-token">Bm7</span>`,
+		`<span class="chord-token">Asus4</span>`,
+		`<input id="show-chords" type="checkbox" name="chords" value="on" checked`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("rendered page missing %q: %s", want, body)
+		}
+	}
+	if got := strings.Count(body, `<option value="`); got != 12 {
+		t.Fatalf("key options rendered = %d, want 12: %s", got, body)
+	}
+	sections := regexp.MustCompile(`(?s)<section class="lyric-part is-chord-only">.*?</section>`).FindAllString(body, -1)
+	seen := map[string]bool{}
+	for _, section := range sections {
+		switch {
+		case strings.Contains(section, `<h2>Intro</h2>`):
+			seen["Intro"] = true
+		case strings.Contains(section, `<h2>Instrumental</h2>`):
+			seen["Instrumental"] = true
+		default:
+			t.Fatalf("unexpected chord-only section: %q", section)
+		}
+		if !strings.Contains(section, `<div class="chord-progression">`) {
+			t.Fatalf("chord-only section missing chord progression: %q", section)
+		}
+		if strings.Contains(section, "<p") {
+			t.Fatalf("chord-only section rendered a lyric paragraph: %q", section)
+		}
+	}
+	if !seen["Intro"] || !seen["Instrumental"] {
+		t.Fatalf("chord-only sections missing Intro/Instrumental: %v", seen)
+	}
+
+	for _, option := range view.options {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/jesus-have-it-all?key="+option.Value+"&chords=on", nil))
+		if res.Code != http.StatusOK {
+			t.Fatalf("GET key=%s = %d: %s", option.Value, res.Code, res.Body.String())
+		}
+		if want := `<option value="` + option.Value + `" selected>`; !strings.Contains(res.Body.String(), want) {
+			t.Fatalf("key=%s page missing selected option %q", option.Value, want)
+		}
+	}
+	res = httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/jesus-have-it-all?key=H", nil))
+	if res.Code != http.StatusBadRequest {
+		t.Fatalf("GET key=H = %d, want 400", res.Code)
 	}
 }
 
