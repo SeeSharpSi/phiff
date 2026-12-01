@@ -4,11 +4,10 @@
 
 	const MAX_DURATION = 2250;
 	const FADE_DURATION = 900;
-	const FADE_START_DELAY = 0;
+	const FADE_START_DELAY = 200;
 	const FADE_STAGGER = 100;
 	const FADE_STAGGER_MAX = 900;
 	const FADE_LOAD_LIMIT = 4000;
-	const ENTRANCE_READY_TIMEOUT = 1000;
 	const LETTER_STAGGER = 200;
 	const BOUNCE_SPREAD = 60;
 	const BOUNCE_ACCELERATION = 420;
@@ -37,9 +36,6 @@
 	let songFadesStarted = false;
 	let pendingEntrance = false;
 	let focusAfterSettle = false;
-	const entranceTimers = new Set();
-	const entranceObservers = new Set();
-	let entranceGeneration = 0;
 
 	const readStoredFontStep = () => {
 		try {
@@ -68,32 +64,12 @@
 		activeControllers.push({ host, controller });
 	};
 
-	const clearPendingEntrance = () => {
-		entranceGeneration++;
-		for (const id of entranceTimers) clearTimeout(id);
-		entranceTimers.clear();
-		for (const observer of entranceObservers) observer.disconnect();
-		entranceObservers.clear();
-	};
-
-	const queueEntrance = (callback, delay, generation = entranceGeneration) => {
-		const id = setTimeout(() => {
-			entranceTimers.delete(id);
-			if (generation !== entranceGeneration) return;
-			callback();
-		}, delay);
-		entranceTimers.add(id);
-		return id;
-	};
-
 	const destroyDisconnected = () => {
-		let removed = false;
 		for (let index = activeControllers.length - 1; index >= 0; index--) {
 			const item = activeControllers[index];
 			if (item.host.isConnected) continue;
 			item.controller.destroy();
 			activeControllers.splice(index, 1);
-			removed = true;
 		}
 		for (let index = activeBounces.length - 1; index >= 0; index--) {
 			const item = activeBounces[index];
@@ -107,11 +83,9 @@
 			animation.cancel();
 			songFadeAnimations.splice(index, 1);
 		}
-		if (removed) clearPendingEntrance();
 	};
 
 	const stopTitleRolls = () => {
-		clearPendingEntrance();
 		for (let index = activeControllers.length - 1; index >= 0; index--) {
 			activeControllers[index].controller.destroy();
 			activeControllers.splice(index, 1);
@@ -130,62 +104,71 @@
 		stopTitleBounces();
 	};
 
-	const whenReady = (element) =>
-		new Promise((resolve) => {
-			if (element.hasAttribute("data-rn-ready")) {
-				resolve(true);
-				return;
-			}
-			let settled = false;
-			let timer = 0;
-			let observer = null;
-			const finish = (ready) => {
-				if (settled) return;
-				settled = true;
-				if (timer) {
-					clearTimeout(timer);
-					entranceTimers.delete(timer);
-					timer = 0;
-				}
-				observer?.disconnect();
-				if (observer) entranceObservers.delete(observer);
-				resolve(ready);
-			};
-			observer = new MutationObserver(() => {
-				if (!element.hasAttribute("data-rn-ready")) return;
-				finish(true);
+	// Sample the same critically damped curve the header used before: it
+	// starts at zero velocity, settles without overshoot and needs no refresh.
+	const titleRollFrames = (index) => {
+		const steps = 48;
+		const frames = [];
+		for (let step = 0; step <= steps; step++) {
+			const progress = step / steps;
+			const position =
+				step === steps
+					? index
+					: index * (1 - (1 + 10 * progress) * Math.exp(-10 * progress));
+			frames.push({
+				offset: progress,
+				transform: `translateY(${(-position * 100).toFixed(4)}%)`,
 			});
-			entranceObservers.add(observer);
-			observer.observe(element, {
-				attributes: true,
-				attributeFilter: ["data-rn-ready"],
-			});
-			timer = queueEntrance(() => finish(false), ENTRANCE_READY_TIMEOUT);
-		});
+		}
+		return frames;
+	};
 
-	const startControllers = (controllers) => {
-		const generation = entranceGeneration;
-		Promise.all(controllers.map((item) => whenReady(item.host))).then((ready) => {
-			if (generation !== entranceGeneration) return;
-			if (ready.some((value) => !value)) {
-				stopTitleRolls();
-				failIntro();
-				return;
+	const createTitleReel = (letter, target, charset, duration) => {
+		const index = Math.max(0, charset.indexOf(target));
+		const slot = letter.closest(".title-slot") ?? letter;
+		const reel = document.createElement("span");
+		reel.className = "title-reel";
+		reel.setAttribute("aria-hidden", "true");
+		const track = document.createElement("span");
+		track.className = "title-track";
+		for (let faceIndex = 0; faceIndex <= index; faceIndex++) {
+			const face = document.createElement("span");
+			face.className = "title-face";
+			face.style.setProperty("--title-face-index", String(faceIndex));
+			face.textContent = charset[faceIndex] ?? target;
+			track.append(face);
+		}
+		reel.append(track);
+		letter.replaceChildren(reel);
+
+		let animation = null;
+		const finish = () => {
+			if (animation) {
+				animation.onfinish = null;
+				animation.cancel();
+				animation = null;
 			}
-			requestAnimationFrame(() => {
-				if (generation !== entranceGeneration) return;
-				controllers.forEach((item, index) => {
-					queueEntrance(
-						() => {
-							if (!item.host.isConnected) return;
-							item.controller.update({ text: item.target });
-						},
-						index * LETTER_STAGGER,
-						generation,
-					);
+			letter.replaceChildren();
+			slot.classList.remove("is-rolling");
+		};
+		return {
+			start(delay) {
+				if (duration <= 0 || index === 0) {
+					finish();
+					return;
+				}
+				animation = track.animate(titleRollFrames(index), {
+					duration,
+					delay,
+					easing: "linear",
+					fill: "both",
 				});
-			});
-		});
+				animation.onfinish = finish;
+			},
+			destroy() {
+				finish();
+			},
+		};
 	};
 
 	const initTitleBounce = (title) => {
@@ -308,12 +291,11 @@
 		if (!title || !motionEnabled) return;
 		if (title.querySelector(".title-slot.is-rolling")) return;
 
-		if (!window.RollingNumber) {
+		const letters = [...title.querySelectorAll("[data-letter]")];
+		if (!letters.length) {
 			failIntro();
 			return;
 		}
-		const letters = [...title.querySelectorAll("[data-letter]")];
-		if (!letters.length) return;
 		const slots = letters.map(
 			(letter) => letter.closest(".title-slot") ?? letter,
 		);
@@ -330,26 +312,23 @@
 		const controllers = [];
 		try {
 			for (const item of items) {
-				const controller = window.RollingNumber.createRollingText(item.element, {
-					text: " ",
-					charset: item.charset,
-					duration: Math.round((MAX_DURATION * item.index) / maxIndex),
-				});
-				controllers.push({
-					host: item.element,
-					target: item.target,
-					controller,
-				});
+				const controller = createTitleReel(
+					item.element,
+					item.target,
+					item.charset,
+					Math.round((MAX_DURATION * item.index) / maxIndex),
+				);
+				controllers.push({ host: item.element, controller });
 			}
+			controllers.forEach((item, index) =>
+				item.controller.start(index * LETTER_STAGGER),
+			);
+			for (const item of controllers) remember(item.host, item.controller);
 		} catch (error) {
 			for (const item of controllers) item.controller.destroy();
 			for (const slot of slots) slot.classList.remove("is-rolling");
 			failIntro();
-			return;
 		}
-		for (const item of controllers) remember(item.host, item.controller);
-
-		startControllers(controllers);
 	};
 
 	const initTitle = (animateEntrance) => {

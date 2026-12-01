@@ -410,7 +410,7 @@ browserTest("navigation starts no static title frame and stops the roll immediat
 		);
 		assert.deepEqual(
 			timings.map((timing) => timing.delay),
-			[0, 100, 200, 300, 400, 500],
+			[200, 300, 400, 500, 600, 700],
 		);
 		assert.deepEqual(
 			timings.map((timing) => timing.duration),
@@ -421,42 +421,191 @@ browserTest("navigation starts no static title frame and stops the roll immediat
 	}
 });
 
-browserTest("delayed rolling-number readiness still rolls the first letter", async () => {
-	const { context, page } = await newPage();
+browserTest("late font readiness cannot snap the first title letter", async () => {
+	const { context, page } = await newPage({
+		viewport: { width: 390, height: 844 },
+		isMobile: true,
+		hasTouch: true,
+	});
 	try {
 		await page.addInitScript(() => {
-			window.requestAnimationFrame = (callback) =>
-				setTimeout(() => callback(performance.now()), 140);
+			window.__lateFontEvents = 0;
+			let injected = false;
+			const inject = () => {
+				if (injected) return;
+				injected = true;
+				window.__lateFontEvents++;
+				document.fonts.dispatchEvent(new Event("loadingdone"));
+			};
+			const watch = () => {
+				// The old vendor path exposes the S in .rn-value. Dispatch the font
+				// event before its first commit so a refresh cannot hide the reset.
+				const observer = new MutationObserver(() => {
+					const value = document.querySelector('[data-letter="S"] .rn-value');
+					if (!value || value.textContent !== "S") return;
+					observer.disconnect();
+					inject();
+				});
+				observer.observe(document.documentElement, {
+					childList: true,
+					characterData: true,
+					subtree: true,
+				});
+				// The deterministic reel has no vendor readiness node, so also fire
+				// the same event while its first animation is running.
+				const timer = setInterval(() => {
+					if (!document.querySelector('[data-letter="S"] .title-reel')) return;
+					clearInterval(timer);
+					inject();
+				}, 100);
+			};
+			if (document.readyState === "loading") {
+				document.addEventListener("DOMContentLoaded", watch, { once: true });
+			} else watch();
 		});
 		await page.goto(`${baseURL}/`, { waitUntil: "load" });
-		const roll = await page.waitForFunction(
-			() => {
-				const letter = document.querySelector('[data-letter="S"]');
-				if (!letter) return null;
-				const animations = [...letter.querySelectorAll(".rn-reel")].flatMap(
-					(reel) => reel.getAnimations(),
-				);
-				const running = animations.find(
+		await page.waitForSelector(".title-slot.is-rolling");
+
+		const readFirstLetter = () => {
+			const letter = document.querySelector('[data-letter="S"]');
+			if (!letter) return null;
+			const running = letter
+				.getAnimations({ subtree: true })
+				.filter(
 					(animation) =>
 						animation.playState === "running" &&
 						(animation.effect.getTiming().duration ?? 0) > 0,
 				);
-				if (!running) return null;
-				return {
-					trend: letter.dataset.rnTrend,
-					value: letter.querySelector(".rn-value")?.textContent,
-					duration: running.effect.getTiming().duration,
-				};
+			if (!running.length) return null;
+			return {
+				count: running.length,
+				duration: running[0].effect.getTiming().duration,
+				currentTime: running[0].currentTime,
+				faces: letter.querySelectorAll(".title-face").length,
+			};
+		};
+
+		const first = await page.waitForFunction(readFirstLetter, null, {
+			timeout: 1500,
+		});
+		const started = await first.jsonValue();
+		assert.ok(started.duration > 2000, "the first letter keeps its full roll");
+		assert.ok(started.faces > 1, "the first letter rolls through a reel");
+
+		await sleep(450);
+		const later = await page.evaluate(readFirstLetter);
+		assert.ok(later, "the first letter is still rolling after the font event");
+		assert.equal(later.duration, started.duration);
+		assert.ok(later.currentTime > started.currentTime);
+		assert.equal(
+			await page.evaluate(() => window.__lateFontEvents),
+			1,
+			"the test delivered one late font readiness event",
+		);
+	} finally {
+		await context.close();
+	}
+});
+
+browserTest("title reels keep the fixed stagger and longest roll", async () => {
+	const { context, page } = await newPage();
+	try {
+		await openHome(page);
+		const rolls = await page.waitForFunction(
+			() => {
+				const letters = [...document.querySelectorAll("[data-letter]")];
+				const animations = letters.map((letter) => {
+					const track = letter.querySelector(".title-track");
+					return track?.getAnimations()[0] ?? null;
+				});
+				if (!animations.every(Boolean)) return null;
+				return letters.map((letter, index) => ({
+					letter: letter.dataset.letter,
+					delay: animations[index].effect.getTiming().delay,
+					duration: animations[index].effect.getTiming().duration,
+					faces: [...letter.querySelectorAll(".title-face")].map(
+						(face) => face.textContent,
+					),
+				}));
 			},
 			null,
-			{
-				timeout: 4000,
-			},
+			{ timeout: 2000 },
 		);
-		const result = await roll.jsonValue();
-		assert.equal(result.trend, "up");
-		assert.equal(result.value, "S");
-		assert.ok(result.duration > 2000, "the first letter keeps its full roll");
+		const result = await rolls.jsonValue();
+		assert.deepEqual(
+			result.map((roll) => roll.delay),
+			[0, 200, 400, 600, 800],
+		);
+		assert.deepEqual(
+			result.map((roll) => roll.duration),
+			[2250, 1776, 1658, 829, 2250],
+		);
+		assert.deepEqual(
+			result.map((roll) => roll.letter),
+			["S", "o", "n", "g", "s"],
+		);
+		for (const roll of result) {
+			assert.equal(roll.faces[0], " ");
+			assert.equal(roll.faces.at(-1), roll.letter);
+		}
+		const readGeometry = () => {
+			const trigger = document.querySelector(".title-roll-trigger");
+			const rect = (element) => {
+				const box = element.getBoundingClientRect();
+				return { x: box.x, y: box.y, width: box.width, height: box.height };
+			};
+			return {
+				trigger: rect(trigger),
+				slots: [...trigger.querySelectorAll(".title-slot")].map(rect),
+			};
+		};
+		const geometry = await page.evaluate(readGeometry);
+		await page.waitForFunction(
+			() => {
+				const title = document.querySelector("[data-rolling-title]");
+				return (
+					title &&
+					!title.querySelector(".title-slot.is-rolling") &&
+					!title.querySelector(".title-reel")
+				);
+			},
+			null,
+			{ timeout: 6000 },
+		);
+		const settled = await page.evaluate(() => {
+			const title = document.querySelector("[data-rolling-title]");
+			const trigger = document.querySelector(".title-roll-trigger");
+			const rect = (element) => {
+				const box = element.getBoundingClientRect();
+				return { x: box.x, y: box.y, width: box.width, height: box.height };
+			};
+			return {
+				trigger: rect(trigger),
+				slots: [...trigger.querySelectorAll(".title-slot")].map(rect),
+				sizers: [...title.querySelectorAll(".title-sizer")].map((element) => ({
+					text: element.textContent,
+					visibility: getComputedStyle(element).visibility,
+				})),
+				reels: title.querySelectorAll(".title-reel").length,
+				faces: title.querySelectorAll(".title-face").length,
+				rolling: title.querySelectorAll(".title-slot.is-rolling").length,
+				animations: title.getAnimations({ subtree: true }).length,
+			};
+		});
+		assert.deepEqual(settled.trigger, geometry.trigger, "trigger geometry is stable");
+		assert.deepEqual(settled.slots, geometry.slots, "letter slots stay in place");
+		assert.deepEqual(
+			settled.sizers.map((sizer) => sizer.text),
+			["S", "o", "n", "g", "s"],
+		);
+		assert.ok(
+			settled.sizers.every((sizer) => sizer.visibility === "visible"),
+			"the static glyphs are shown",
+		);
+		assert.equal(settled.rolling, 0, "no slot is left rolling");
+		assert.equal(settled.reels, 0, "finished reels are removed");
+		assert.equal(settled.faces, 0, "temporary faces are removed");
+		assert.equal(settled.animations, 0, "finished reels leave no animations");
 	} finally {
 		await context.close();
 	}
@@ -519,7 +668,7 @@ browserTest("entrance waits for a visible tab and fades from zero", async () => 
 							alpha: window.__borderAlpha(box),
 							state: animation?.playState ?? "none",
 						});
-						if (performance.now() - start < 1150) requestAnimationFrame(tick);
+						if (performance.now() - start < 1350) requestAnimationFrame(tick);
 						else resolve(out);
 					};
 					requestAnimationFrame(tick);
@@ -530,6 +679,10 @@ browserTest("entrance waits for a visible tab and fades from zero", async () => 
 		assert.ok(first.t < 100, "the first visible frame is sampled early");
 		assert.ok(first.alpha < 0.25, "the fade starts at zero, not mid-timeline");
 		assert.ok(
+			samples.filter((sample) => sample.t < 150).every((sample) => sample.alpha === 0),
+			"borders stay transparent during the initial delay",
+		);
+		assert.ok(
 			samples.some((sample) => sample.alpha > 0.2 && sample.alpha < 0.9),
 			"the fade has intermediate frames",
 		);
@@ -537,8 +690,8 @@ browserTest("entrance waits for a visible tab and fades from zero", async () => 
 		await page.waitForFunction(
 			() => {
 				const letter = document.querySelector('[data-letter="S"]');
-				return [...letter.querySelectorAll(".rn-reel")].some((reel) =>
-					reel.getAnimations().some((animation) => animation.playState === "running"),
+				return Boolean(
+					letter?.querySelector(".title-track")?.getAnimations().length,
 				);
 			},
 			null,

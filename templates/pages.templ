@@ -86,9 +86,7 @@ templ FullPage(title string, content templ.Component, staticVersion string) {
 				})();
 			</script>
 			<link rel="stylesheet" href={ "/static/styles.css?v=" + staticVersion } />
-			<link rel="stylesheet" href={ "/static/rolling-numbers/rolling-number.min.css?v=" + staticVersion } />
 			<script defer src={ "/static/htmx.min.js?v=" + staticVersion }></script>
-			<script defer src={ "/static/rolling-numbers/rolling-number.min.js?v=" + staticVersion }></script>
 			<script defer src={ "/static/title-roll.js?v=" + staticVersion }></script>
 		</head>
 		<body>

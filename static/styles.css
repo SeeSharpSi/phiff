@@ -103,7 +103,6 @@ a:focus-visible {
 	position: absolute;
 	inset: 0;
 	display: inline-block;
-	--rn-mask: none;
 	visibility: hidden;
 }
 
@@ -113,6 +112,49 @@ a:focus-visible {
 
 .title-slot.is-rolling .title-sizer {
 	visibility: hidden;
+}
+
+.title-letter .title-reel {
+	position: absolute;
+	top: 0;
+	left: 50%;
+	display: block;
+	width: 3em;
+	height: 100%;
+	transform: translateX(-50%);
+	pointer-events: none;
+	user-select: none;
+	-webkit-mask-image: linear-gradient(
+		to bottom,
+		transparent,
+		#000 0.12em,
+		#000 calc(100% - 0.12em),
+		transparent
+	);
+	mask-image: linear-gradient(
+		to bottom,
+		transparent,
+		#000 0.12em,
+		#000 calc(100% - 0.12em),
+		transparent
+	);
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+}
+
+.title-letter .title-track {
+	position: absolute;
+	inset: 0;
+	display: block;
+}
+
+.title-letter .title-face {
+	position: absolute;
+	inset: 0;
+	display: block;
+	text-align: center;
+	white-space: pre;
+	transform: translateY(calc(var(--title-face-index, 0) * 100%));
 }
 
 @media (prefers-reduced-motion: no-preference) {
