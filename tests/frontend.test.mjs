@@ -318,8 +318,8 @@ browserTest("lyric slider is one native accessible control with live keyboard st
 			`the Home gap is 10px (${initial.slider.left - initial.home.right}px)`,
 		);
 		assert.ok(
-			Math.abs(initial.keySelector.left - (initial.slider.right + 16)) < 0.5,
-			`the chord/key gap is 16px (${initial.keySelector.left - initial.slider.right}px)`,
+			Math.abs(initial.keySelector.left - (initial.slider.right + 10)) < 0.5,
+			`the chord/key gap matches the Home gap (${initial.keySelector.left - initial.slider.right}px)`,
 		);
 		assert.ok(
 			Math.abs(initial.footerLeft.right - initial.slider.right) < 0.5,
@@ -811,8 +811,8 @@ browserTest("lyric slider keeps the footer on one row at 390px and wraps at 320p
 			`the 390px Home gap is 10px (${mobile.slider.left - mobile.home.right}px)`,
 		);
 		assert.ok(
-			Math.abs(mobile.keySelector.left - (mobile.slider.right + 16)) < 0.5,
-			`the 390px chord/key gap is 16px (${mobile.keySelector.left - mobile.slider.right}px)`,
+			Math.abs(mobile.keySelector.left - (mobile.slider.right + 10)) < 0.5,
+			`the 390px chord/key gap matches the Home gap (${mobile.keySelector.left - mobile.slider.right}px)`,
 		);
 		assert.ok(
 			Math.abs(mobile.footerLeft.right - mobile.slider.right) < 0.5,
@@ -876,8 +876,8 @@ browserTest("grown slider fills chorded and chordless footers and pin placeholde
 			);
 			if (layout.keySelector) {
 				assert.ok(
-					Math.abs(layout.keySelector.left - (layout.slider.right + 16)) < 0.5,
-					`${label}: chord/key gap is 16px (${layout.keySelector.left - layout.slider.right}px)`,
+					Math.abs(layout.keySelector.left - (layout.slider.right + 10)) < 0.5,
+					`${label}: chord/key gap matches the Home gap (${layout.keySelector.left - layout.slider.right}px)`,
 				);
 				assert.ok(
 					layout.footer.height < 60,
@@ -1189,8 +1189,8 @@ browserTest("no-JS tag and key/chords forms submit GET state", async () => {
 		);
 		assert.ok(noJsFooter.home.left >= 0, "the no-JS Home link stays on screen");
 		assert.ok(
-			Math.abs(noJsFooter.key.left - (noJsFooter.footerLeft.right + 16)) < 0.5,
-			`the no-JS footer keeps its 16px gap (${noJsFooter.key.left - noJsFooter.footerLeft.right}px)`,
+			Math.abs(noJsFooter.key.left - (noJsFooter.footerLeft.right + 10)) < 0.5,
+			`the no-JS footer keeps its 10px gap (${noJsFooter.key.left - noJsFooter.footerLeft.right}px)`,
 		);
 		assert.ok(
 			noJsFooter.scrollWidth <= noJsFooter.clientWidth,

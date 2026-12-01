@@ -454,7 +454,8 @@ a:focus-visible {
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 16px;
+	column-gap: 10px;
+	row-gap: 16px;
 }
 
 .song-footer-left {
