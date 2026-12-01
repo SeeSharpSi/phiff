@@ -127,6 +127,8 @@ const readFontSlider = (page) =>
 		const controls = document.querySelector("[data-font-controls]");
 		const placeholder = document.querySelector("[data-font-slider-placeholder]");
 		const footer = document.querySelector(".song-footer");
+		const footerLeft = document.querySelector(".song-footer-left");
+		const home = document.querySelector(".home-link");
 		const keySelector = document.querySelector(".key-selector");
 		const lyrics = document.querySelector("#song-lyrics");
 		const box = (element) => {
@@ -163,6 +165,8 @@ const readFontSlider = (page) =>
 			slider: box(slider),
 			controls: box(controls),
 			footer: box(footer),
+			footerLeft: box(footerLeft),
+			home: box(home),
 			keySelector: keySelector ? box(keySelector) : null,
 			placeholder: box(placeholder),
 			placeholderHidden: placeholder.hidden,
@@ -307,8 +311,24 @@ browserTest("lyric slider is one native accessible control with live keyboard st
 		);
 
 		const box = await slider.boundingBox();
-		assert.ok(box.width >= 94 && box.width <= 96, `compact slider width is ${box.width}px`);
 		assert.equal(box.height, 34, "slider is 34px tall");
+		assert.ok(initial.slider.width > 300, `desktop slider fills the footer (${initial.slider.width}px)`);
+		assert.ok(
+			Math.abs(initial.slider.left - (initial.home.right + 10)) < 0.5,
+			`the Home gap is 10px (${initial.slider.left - initial.home.right}px)`,
+		);
+		assert.ok(
+			Math.abs(initial.keySelector.left - (initial.slider.right + 16)) < 0.5,
+			`the chord/key gap is 16px (${initial.keySelector.left - initial.slider.right}px)`,
+		);
+		assert.ok(
+			Math.abs(initial.footerLeft.right - initial.slider.right) < 0.5,
+			"the slider reaches the right edge of the footer-left row",
+		);
+		assert.ok(
+			Math.abs(initial.slider.width - initial.controls.width) < 0.5,
+			"the slider fills its font control slot",
+		);
 		const style = await slider.evaluate((element) => {
 			const computed = getComputedStyle(element);
 			return {
@@ -775,7 +795,7 @@ browserTest("lyric slider keeps the footer on one row at 390px and wraps at 320p
 		const mobile = await readFontSlider(page);
 		assert.equal(mobile.bodyFont, 18, "mobile default body size is unchanged");
 		assert.ok(Math.abs(mobile.lyricsFont - mobile.bodyFont) < 0.01);
-		assert.ok(mobile.slider.width >= 94 && mobile.slider.width <= 96);
+		assert.ok(mobile.slider.width > 96, `the 390px slider fills the footer (${mobile.slider.width}px)`);
 		assert.equal(mobile.slider.height, 34);
 		assert.ok(mobile.keySelector, "the key selector is present");
 		assert.ok(
@@ -786,6 +806,18 @@ browserTest("lyric slider keeps the footer on one row at 390px and wraps at 320p
 			Math.abs(mobile.controls.top - mobile.keySelector.top) < 1,
 			"slider and key selector share the row",
 		);
+		assert.ok(
+			Math.abs(mobile.slider.left - (mobile.home.right + 10)) < 0.5,
+			`the 390px Home gap is 10px (${mobile.slider.left - mobile.home.right}px)`,
+		);
+		assert.ok(
+			Math.abs(mobile.keySelector.left - (mobile.slider.right + 16)) < 0.5,
+			`the 390px chord/key gap is 16px (${mobile.keySelector.left - mobile.slider.right}px)`,
+		);
+		assert.ok(
+			Math.abs(mobile.footerLeft.right - mobile.slider.right) < 0.5,
+			"the 390px slider reaches the right edge of the footer-left row",
+		);
 		assert.ok(mobile.scrollWidth <= mobile.clientWidth, "390px has no horizontal overflow");
 
 		await page.setViewportSize({ width: 320, height: 700 });
@@ -793,7 +825,7 @@ browserTest("lyric slider keeps the footer on one row at 390px and wraps at 320p
 		const narrow = await readFontSlider(page);
 		assert.equal(narrow.bodyFont, 18);
 		assert.ok(Math.abs(narrow.lyricsFont - narrow.bodyFont) < 0.01);
-		assert.ok(narrow.slider.width >= 94 && narrow.slider.width <= 96);
+		assert.ok(narrow.slider.width > 96, `the 320px slider fills its wrapped row (${narrow.slider.width}px)`);
 		assert.equal(narrow.slider.height, 34);
 		assert.ok(narrow.keySelector);
 		assert.ok(
@@ -804,8 +836,140 @@ browserTest("lyric slider keeps the footer on one row at 390px and wraps at 320p
 			narrow.keySelector.top >= narrow.controls.bottom,
 			"the wrapped key selector sits below the slider row",
 		);
+		assert.ok(
+			Math.abs(narrow.keySelector.top - (narrow.footerLeft.bottom + 16)) < 0.5,
+			`the wrapped footer row gap is 16px (${narrow.keySelector.top - narrow.footerLeft.bottom}px)`,
+		);
+		assert.ok(
+			Math.abs(narrow.slider.left - (narrow.home.right + 10)) < 0.5,
+			`the 320px Home gap is 10px (${narrow.slider.left - narrow.home.right}px)`,
+		);
+		assert.ok(
+			Math.abs(narrow.footer.right - narrow.slider.right) < 0.5,
+			"the wrapped slider reaches the right edge of the footer row",
+		);
 		assert.ok(narrow.scrollWidth <= narrow.clientWidth, "320px has no horizontal overflow");
 		assert.ok(narrow.slider.left >= 0 && narrow.slider.right <= 320);
+	} finally {
+		await context.close();
+	}
+});
+
+browserTest("grown slider fills chorded and chordless footers and pin placeholders preserve the slot", async () => {
+	const { context, page } = await newPage();
+	try {
+		const scrollToFooter = async () => {
+			await page.evaluate(() =>
+				window.scrollTo(0, document.documentElement.scrollHeight),
+			);
+			await settleFrames(page);
+		};
+		const assertFill = (layout, label) => {
+			assert.equal(layout.slider.height, 34, `${label}: slider is 34px tall`);
+			assert.ok(
+				Math.abs(layout.slider.left - (layout.home.right + 10)) < 0.5,
+				`${label}: Home gap is 10px (${layout.slider.left - layout.home.right}px)`,
+			);
+			assert.ok(
+				Math.abs(layout.slider.width - layout.controls.width) < 0.5,
+				`${label}: slider fills its control slot`,
+			);
+			if (layout.keySelector) {
+				assert.ok(
+					Math.abs(layout.keySelector.left - (layout.slider.right + 16)) < 0.5,
+					`${label}: chord/key gap is 16px (${layout.keySelector.left - layout.slider.right}px)`,
+				);
+				assert.ok(
+					layout.footer.height < 60,
+					`${label}: footer stays on one row (${layout.footer.height}px)`,
+				);
+			} else {
+				assert.ok(
+					Math.abs(layout.footer.right - layout.slider.right) < 0.5,
+					`${label}: chordless slider reaches the footer right edge`,
+				);
+			}
+			assert.ok(
+				layout.scrollWidth <= layout.clientWidth,
+				`${label}: no horizontal overflow`,
+			);
+		};
+		const pinAndRestore = async (label) => {
+			const initial = await readFontSlider(page);
+			assertFill(initial, label);
+			assert.equal(initial.pinned, false, `${label}: starts unpinned`);
+			assert.equal(initial.placeholderHidden, true, `${label}: starts without a placeholder`);
+
+			const sliderBox = await page.locator("[data-font-slider]").boundingBox();
+			const slider = page.locator("[data-font-slider]");
+			const min = Number(await slider.getAttribute("min"));
+			const max = Number(await slider.getAttribute("max"));
+			const ratio = (Number(initial.value) - min) / (max - min);
+			const thumbX = sliderBox.x + 6 + (sliderBox.width - 12) * ratio;
+			const thumbY = sliderBox.y + sliderBox.height / 2;
+			await page.mouse.move(thumbX, thumbY);
+			await page.mouse.down();
+			await settleFrames(page);
+
+			const pinned = await readFontSlider(page);
+			assert.equal(pinned.pinned, true, `${label}: press pins the slider`);
+			assert.equal(pinned.placeholderHidden, false, `${label}: press shows the placeholder`);
+			assert.equal(pinned.controls.position, "fixed", `${label}: pinned slider is fixed`);
+			assert.equal(pinned.fixedCount, 1, `${label}: only the slider container is fixed`);
+			for (const edge of ["left", "top", "width", "height"]) {
+				assert.ok(
+					Math.abs(pinned.slider[edge] - initial.slider[edge]) < 0.5,
+					`${label}: pinned slider keeps its ${edge}`,
+				);
+				assert.ok(
+					Math.abs(pinned.placeholder[edge] - initial.slider[edge]) < 0.5,
+					`${label}: placeholder preserves ${edge} (${pinned.placeholder[edge]} vs ${initial.slider[edge]})`,
+				);
+			}
+
+			await page.mouse.up();
+			await settleFrames(page);
+			const released = await readFontSlider(page);
+			assert.equal(released.pinned, false, `${label}: release unpins`);
+			assert.equal(released.placeholderHidden, true, `${label}: release hides the placeholder`);
+			assert.equal(released.fixedCount, 0, `${label}: release leaves nothing fixed`);
+			for (const edge of ["left", "top", "width", "height"]) {
+				assert.ok(
+					Math.abs(released.slider[edge] - pinned.placeholder[edge]) < 0.5,
+					`${label}: slider returns to the placeholder ${edge}`,
+				);
+			}
+			assertFill(released, `${label} after release`);
+		};
+
+		await page.goto(`${baseURL}/chord-test-three?chords=on`, { waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+		await scrollToFooter();
+		await pinAndRestore("desktop chorded");
+
+		await page.setViewportSize({ width: 390, height: 700 });
+		await settleFrames(page);
+		await scrollToFooter();
+		await pinAndRestore("mobile chorded");
+
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.goto(`${baseURL}/plain-test`, { waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+		await settleFrames(page);
+		await scrollToFooter();
+		assert.equal(
+			(await readFontSlider(page)).keySelector,
+			null,
+			"the chordless song has no key selector",
+		);
+		await pinAndRestore("desktop chordless");
+
+		await page.setViewportSize({ width: 390, height: 700 });
+		await settleFrames(page);
+		await scrollToFooter();
+		await pinAndRestore("mobile chordless");
 	} finally {
 		await context.close();
 	}
@@ -991,6 +1155,46 @@ browserTest("no-JS tag and key/chords forms submit GET state", async () => {
 				nodes.filter((node) => getComputedStyle(node).display !== "none").map((node) => node.dataset.lyricsKey),
 			),
 			["D"],
+		);
+
+		await page.setViewportSize({ width: 390, height: 700 });
+		await page.waitForTimeout(100);
+		const noJsFooter = await page.evaluate(() => {
+			const rect = (selector) => {
+				const box = document.querySelector(selector).getBoundingClientRect();
+				return {
+					left: box.left,
+					right: box.right,
+					height: box.height,
+				};
+			};
+			return {
+				footer: rect(".song-footer"),
+				footerLeft: rect(".song-footer-left"),
+				home: rect(".home-link"),
+				key: rect(".key-selector"),
+				controls: getComputedStyle(document.querySelector("[data-font-controls]")).display,
+				placeholder: getComputedStyle(
+					document.querySelector("[data-font-slider-placeholder]"),
+				).display,
+				scrollWidth: document.documentElement.scrollWidth,
+				clientWidth: document.documentElement.clientWidth,
+			};
+		});
+		assert.equal(noJsFooter.controls, "none", "no-JS controls take no space");
+		assert.equal(noJsFooter.placeholder, "none", "no-JS placeholder takes no space");
+		assert.ok(
+			noJsFooter.footer.height < 60,
+			`the no-JS footer stays on one row (${noJsFooter.footer.height}px)`,
+		);
+		assert.ok(noJsFooter.home.left >= 0, "the no-JS Home link stays on screen");
+		assert.ok(
+			Math.abs(noJsFooter.key.left - (noJsFooter.footerLeft.right + 16)) < 0.5,
+			`the no-JS footer keeps its 16px gap (${noJsFooter.key.left - noJsFooter.footerLeft.right}px)`,
+		);
+		assert.ok(
+			noJsFooter.scrollWidth <= noJsFooter.clientWidth,
+			"the no-JS footer does not overflow",
 		);
 	} finally {
 		await context.close();
