@@ -49,6 +49,7 @@
 		}
 	};
 	let fontStep = readStoredFontStep();
+	let pinnedSlider = null;
 
 	const settleIntro = () => {
 		if (typeof intro?.ready === "function") intro.ready();
@@ -430,12 +431,55 @@
 		songFadeAnimations = [];
 	};
 
+	const lyricsMirror = () =>
+		document.querySelector("#song-lyrics .lyrics-mirror");
+
+	const syncLyricsMirror = () => {
+		const mirror = lyricsMirror();
+		const toggle = document.querySelector("#show-chords");
+		if (!mirror || !toggle) return;
+		// The mirror always holds the opposite chord state, so the shared grid
+		// row keeps the larger of the compact and full lyrics heights.
+		mirror.classList.toggle("chords-hidden", toggle.checked);
+	};
+
+	const ensureLyricsMirror = () => {
+		const container = document.querySelector("#song-lyrics");
+		const selected = document.querySelector(
+			"#song-lyrics .lyrics.is-selected:not(.lyrics-mirror)",
+		);
+		const toggle = document.querySelector("#show-chords");
+		if (!container || !selected || !toggle) {
+			lyricsMirror()?.remove();
+			return;
+		}
+		const key = selected.dataset.lyricsKey ?? "";
+		const mirror = lyricsMirror();
+		if (mirror?.dataset.mirrorFor === key && mirror.parentElement === container) {
+			syncLyricsMirror();
+			return;
+		}
+		const next = selected.cloneNode(true);
+		next.classList.remove("is-selected");
+		next.classList.add("lyrics-mirror");
+		next.removeAttribute("data-lyrics-key");
+		next.dataset.mirrorFor = key;
+		next.setAttribute("aria-hidden", "true");
+		next.setAttribute("inert", "");
+		next.classList.toggle("chords-hidden", toggle.checked);
+		mirror?.remove();
+		selected.after(next);
+	};
+
 	const syncChordVisibility = () => {
 		const toggle = document.querySelector("#show-chords");
 		if (!toggle) return;
-		for (const lyrics of document.querySelectorAll("#song-lyrics .lyrics")) {
+		for (const lyrics of document.querySelectorAll(
+			"#song-lyrics .lyrics:not(.lyrics-mirror)",
+		)) {
 			lyrics.classList.toggle("chords-hidden", !toggle.checked);
 		}
+		syncLyricsMirror();
 	};
 
 	const updateSongURL = () => {		const selector = document.querySelector("#song-key");
@@ -448,9 +492,12 @@
 	};
 
 	const selectKey = (key) => {
-		for (const lyrics of document.querySelectorAll("#song-lyrics [data-lyrics-key]")) {
+		for (const lyrics of document.querySelectorAll(
+			"#song-lyrics .lyrics[data-lyrics-key]:not(.lyrics-mirror)",
+		)) {
 			lyrics.classList.toggle("is-selected", lyrics.dataset.lyricsKey === key);
 		}
+		ensureLyricsMirror();
 	};
 
 	const hideKeySubmit = (form) => {
@@ -485,6 +532,10 @@
 		if (!lyrics) return;
 		lyrics.dataset.fontStep = String(fontStep);
 		lyrics.style.setProperty("--lyrics-size", `${1 + fontStep / 10}em`);
+		for (const slider of document.querySelectorAll("[data-font-slider]")) {
+			const value = String(fontStep);
+			if (slider.value !== value) slider.value = value;
+		}
 	};
 
 	const persistFontStep = () => {
@@ -493,13 +544,85 @@
 		} catch (error) {}
 	};
 
-	const adjustLyricsFont = (direction) => {
-		fontStep = Math.min(
-			FONT_STEP_MAX,
-			Math.max(FONT_STEP_MIN, fontStep + direction),
-		);
+	const clampFontStep = (value) =>
+		Math.min(FONT_STEP_MAX, Math.max(FONT_STEP_MIN, value));
+
+	const setFontStepFromSlider = (slider) => {
+		const value = Number.parseInt(slider.value, 10);
+		if (!Number.isInteger(value)) return;
+		const next = clampFontStep(value);
+		if (next === fontStep) return;
+		fontStep = next;
 		applyFontStep();
 		persistFontStep();
+	};
+
+	const clearPinnedControls = (controls) => {
+		controls.classList.remove("is-pinned");
+		for (const property of [
+			"--font-slider-pin-top",
+			"--font-slider-pin-left",
+			"--font-slider-pin-width",
+			"--font-slider-pin-height",
+		]) {
+			controls.style.removeProperty(property);
+		}
+		if (controls.style.length === 0) controls.removeAttribute("style");
+	};
+
+	const unpinFontSlider = () => {
+		if (!pinnedSlider) return;
+		const { input, controls, placeholder, pointerId } = pinnedSlider;
+		pinnedSlider = null;
+		clearPinnedControls(controls);
+		placeholder.hidden = true;
+		placeholder.style.removeProperty("width");
+		placeholder.style.removeProperty("height");
+		if (placeholder.style.length === 0) placeholder.removeAttribute("style");
+		if (input.hasPointerCapture?.(pointerId)) {
+			try {
+				input.releasePointerCapture(pointerId);
+			} catch (error) {}
+		}
+	};
+
+	const pinFontSlider = (input, event) => {
+		if (pinnedSlider) return;
+		if (event.button !== 0 || event.isPrimary === false) return;
+		const controls = input.closest("[data-font-controls]");
+		const placeholder = controls?.parentElement?.querySelector(
+			"[data-font-slider-placeholder]",
+		);
+		if (!controls || !placeholder) return;
+		const rect = controls.getBoundingClientRect();
+		if (rect.width === 0 || rect.height === 0) return;
+		pinnedSlider = { input, controls, placeholder, pointerId: event.pointerId };
+		placeholder.style.width = `${rect.width}px`;
+		placeholder.style.height = `${rect.height}px`;
+		placeholder.hidden = false;
+		controls.style.setProperty("--font-slider-pin-top", `${rect.top}px`);
+		controls.style.setProperty("--font-slider-pin-left", `${rect.left}px`);
+		controls.style.setProperty("--font-slider-pin-width", `${rect.width}px`);
+		controls.style.setProperty("--font-slider-pin-height", `${rect.height}px`);
+		controls.classList.add("is-pinned");
+		try {
+			input.setPointerCapture(event.pointerId);
+		} catch (error) {}
+	};
+
+	const clearFontSliderPin = () => {
+		unpinFontSlider();
+		for (const controls of document.querySelectorAll(".font-controls.is-pinned")) {
+			clearPinnedControls(controls);
+		}
+		for (const placeholder of document.querySelectorAll(
+			"[data-font-slider-placeholder]",
+		)) {
+			placeholder.hidden = true;
+			placeholder.style.removeProperty("width");
+			placeholder.style.removeProperty("height");
+			if (placeholder.style.length === 0) placeholder.removeAttribute("style");
+		}
 	};
 
 	const revealFontControls = () => {
@@ -522,9 +645,11 @@
 	};
 
 	const init = (animateTitle) => {
+		clearFontSliderPin();
 		destroyDisconnected();
 		syncChordVisibility();
 		initKeySelector();
+		ensureLyricsMirror();
 		hideChordOnlySubmit();
 		hideTagSubmit();
 		applyFontStep();
@@ -604,10 +729,38 @@
 			updateSongURL();
 		}
 	});
-	document.addEventListener("click", (event) => {
-		const button = event.target.closest?.("[data-font-action]");
-		if (!button) return;
-		adjustLyricsFont(button.dataset.fontAction === "increase" ? 1 : -1);
+	document.addEventListener("input", (event) => {
+		const slider = event.target.closest?.("[data-font-slider]");
+		if (!slider) return;
+		setFontStepFromSlider(slider);
+	});
+	document.addEventListener("pointerdown", (event) => {
+		const slider = event.target.closest?.("[data-font-slider]");
+		if (!slider) return;
+		pinFontSlider(slider, event);
+	});
+	const endFontSliderPin = (event) => {
+		if (!pinnedSlider) return;
+		if (event.pointerId !== undefined && event.pointerId !== pinnedSlider.pointerId) {
+			return;
+		}
+		if (event.type === "lostpointercapture" && event.target !== pinnedSlider.input) {
+			return;
+		}
+		unpinFontSlider();
+	};
+	document.addEventListener("pointerup", endFontSliderPin);
+	document.addEventListener("pointercancel", endFontSliderPin);
+	document.addEventListener("lostpointercapture", endFontSliderPin, true);
+	document.addEventListener(
+		"focusout",
+		(event) => {
+			if (pinnedSlider && event.target === pinnedSlider.input) unpinFontSlider();
+		},
+		true,
+	);
+	window.addEventListener("blur", () => {
+		if (pinnedSlider) unpinFontSlider();
 	});
 	const clearNavError = () => {
 		for (const element of document.querySelectorAll("[data-nav-error]")) {

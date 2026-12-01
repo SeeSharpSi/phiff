@@ -174,9 +174,10 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool, 
 		<footer class="site-footer song-footer">
 			<div class="song-footer-left">
 				<a class="home-link" href={ homeURL } hx-get={ homeURL } hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true" hx-sync="body:replace">Home</a>
-				<div class="font-controls" role="group" aria-label="Lyrics font size" data-font-controls hidden>
-					<button class="font-button" type="button" data-font-action="decrease" aria-label="Decrease lyric font size" aria-controls="song-lyrics"><span class="font-icon" aria-hidden="true"></span></button>
-					<button class="font-button" type="button" data-font-action="increase" aria-label="Increase lyric font size" aria-controls="song-lyrics"><span class="font-icon" aria-hidden="true"></span></button>
+				<span class="font-slider-placeholder" data-font-slider-placeholder aria-hidden="true" hidden></span>
+				<div class="font-controls" data-font-controls hidden>
+					<label class="visually-hidden" for="lyrics-font-size">Lyric font size</label>
+					<input class="font-slider" id="lyrics-font-size" type="range" min="-2" max="6" step="1" value="0" data-font-slider aria-controls="song-lyrics" />
 				</div>
 			</div>
 			if item.HasChords() {

@@ -113,7 +113,69 @@ async function openSong(page, slug = "amazing-grace") {
 const fontStep = (page) =>
 	page.locator("#song-lyrics").getAttribute("data-font-step");
 
-browserTest("history traversal restores once and one font click is one step", async () => {
+const settleFrames = (page) =>
+	page.evaluate(
+		() =>
+			new Promise((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(resolve)),
+			),
+	);
+
+const readFontSlider = (page) =>
+	page.evaluate(() => {
+		const slider = document.querySelector("[data-font-slider]");
+		const controls = document.querySelector("[data-font-controls]");
+		const placeholder = document.querySelector("[data-font-slider-placeholder]");
+		const footer = document.querySelector(".song-footer");
+		const keySelector = document.querySelector(".key-selector");
+		const lyrics = document.querySelector("#song-lyrics");
+		const box = (element) => {
+			const rect = element.getBoundingClientRect();
+			return {
+				left: rect.left,
+				top: rect.top,
+				right: rect.right,
+				bottom: rect.bottom,
+				width: rect.width,
+				height: rect.height,
+				documentTop: rect.top + window.scrollY,
+				documentBottom: rect.bottom + window.scrollY,
+				position: getComputedStyle(element).position,
+			};
+		};
+		const bodyStyle = getComputedStyle(document.body);
+		return {
+			value: slider.value,
+			step: lyrics.dataset.fontStep,
+			bodyFont: Number.parseFloat(bodyStyle.fontSize),
+			lyricsFont: Number.parseFloat(getComputedStyle(lyrics).fontSize),
+			lyricsHeight: lyrics.getBoundingClientRect().height,
+			scrollY: window.scrollY,
+			scrollHeight: document.documentElement.scrollHeight,
+			scrollWidth: document.documentElement.scrollWidth,
+			clientWidth: document.documentElement.clientWidth,
+			bodyOverflow: bodyStyle.overflow,
+			htmlOverflow: getComputedStyle(document.documentElement).overflow,
+			sliderTouchAction: getComputedStyle(slider).touchAction,
+			bodyTouchAction: bodyStyle.touchAction,
+			footerTouchAction: getComputedStyle(footer).touchAction,
+			lyricsTouchAction: getComputedStyle(lyrics).touchAction,
+			slider: box(slider),
+			controls: box(controls),
+			footer: box(footer),
+			keySelector: keySelector ? box(keySelector) : null,
+			placeholder: box(placeholder),
+			placeholderHidden: placeholder.hidden,
+			pinned: controls.classList.contains("is-pinned"),
+			controlsStyle: controls.getAttribute("style"),
+			storedStep: window.localStorage.getItem("worship.lyricsFontStep"),
+			fixedCount: [...document.querySelectorAll("*")].filter(
+				(element) => getComputedStyle(element).position === "fixed",
+			).length,
+		};
+	});
+
+browserTest("history traversal restores once and one font key step is one step", async () => {
 	const { context, page } = await newPage();
 	try {
 		await openHome(page);
@@ -153,7 +215,9 @@ browserTest("history traversal restores once and one font click is one step", as
 			lyrics.style.removeProperty("--lyrics-size");
 		});
 		const before = Number(await fontStep(page));
-		await page.locator('[data-font-action="increase"]').click();
+		const slider = page.getByRole("slider", { name: "Lyric font size" });
+		await slider.focus();
+		await slider.press("ArrowRight");
 		assert.equal(Number(await fontStep(page)), before + 1);
 	} finally {
 		await context.close();
@@ -167,23 +231,581 @@ browserTest("font size uses integer steps and survives song changes and reloads"
 		await page.evaluate(() => localStorage.clear());
 		await page.reload({ waitUntil: "load" });
 		await page.waitForSelector(".song-page");
+		const slider = page.getByRole("slider", { name: "Lyric font size" });
 		assert.equal(await fontStep(page), "0");
-		await page.locator('[data-font-action="increase"]').click();
-		await page.locator('[data-font-action="increase"]').click();
+		assert.equal(await slider.inputValue(), "0");
+		await slider.focus();
+		await slider.press("ArrowRight");
+		await slider.press("ArrowRight");
 		assert.equal(await fontStep(page), "2");
+		assert.equal(await slider.inputValue(), "2");
+		assert.equal(
+			await page.evaluate(() => localStorage.getItem("worship.lyricsFontStep")),
+			"2",
+		);
 		assert.equal(await page.locator("#song-lyrics").evaluate((element) => getComputedStyle(element).fontSize), "24px");
 		await page.locator(".home-link").click();
 		await page.waitForSelector(".song-list");
 		await page.locator(".song-link").first().click();
 		await page.waitForSelector(".song-page");
 		assert.equal(await fontStep(page), "2");
+		assert.equal(await page.getByRole("slider", { name: "Lyric font size" }).inputValue(), "2");
 		await page.reload({ waitUntil: "load" });
 		await page.waitForSelector(".song-page");
 		assert.equal(await fontStep(page), "2");
+		assert.equal(await page.getByRole("slider", { name: "Lyric font size" }).inputValue(), "2");
 		await page.evaluate(() => localStorage.clear());
 		await page.reload({ waitUntil: "load" });
 		await page.waitForSelector(".song-page");
 		assert.equal(await fontStep(page), "0");
+		assert.equal(await page.getByRole("slider", { name: "Lyric font size" }).inputValue(), "0");
+	} finally {
+		await context.close();
+	}
+});
+
+browserTest("lyric slider is one native accessible control with live keyboard steps and chord scaling", async () => {
+	const { context, page } = await newPage();
+	try {
+		await page.goto(`${baseURL}/chord-test-three?chords=on`, { waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+		await page.evaluate(() => localStorage.clear());
+		await page.reload({ waitUntil: "load" });
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+
+		const sliders = page.getByRole("slider", { name: "Lyric font size" });
+		assert.equal(await sliders.count(), 1, "one labeled slider is exposed");
+		assert.equal(
+			await page.locator("[data-font-controls] input[type=range]").count(),
+			1,
+			"one native range is rendered",
+		);
+		assert.equal(
+			await page.locator("[data-font-controls] button, [data-font-action], .font-button").count(),
+			0,
+			"no separate visual font controls remain",
+		);
+		const slider = sliders;
+		assert.equal(await slider.getAttribute("min"), "-2");
+		assert.equal(await slider.getAttribute("max"), "6");
+		assert.equal(await slider.getAttribute("step"), "1");
+		assert.equal(await slider.getAttribute("value"), "0");
+		assert.equal(await slider.getAttribute("aria-controls"), "song-lyrics");
+		assert.equal(
+			await slider.evaluate((element) => element.labels?.[0]?.textContent.trim()),
+			"Lyric font size",
+		);
+
+		const initial = await readFontSlider(page);
+		assert.equal(initial.value, "0");
+		assert.equal(initial.step, "0");
+		assert.equal(initial.bodyFont, 20, "desktop default body size is unchanged");
+		assert.ok(
+			Math.abs(initial.lyricsFont - initial.bodyFont) < 0.01,
+			"initial lyric size matches the default body size",
+		);
+
+		const box = await slider.boundingBox();
+		assert.ok(box.width >= 94 && box.width <= 96, `compact slider width is ${box.width}px`);
+		assert.equal(box.height, 34, "slider is 34px tall");
+		const style = await slider.evaluate((element) => {
+			const computed = getComputedStyle(element);
+			return {
+				borderWidth: computed.borderTopWidth,
+				borderStyle: computed.borderTopStyle,
+				borderColor: computed.borderTopColor,
+				borderRadius: computed.borderTopLeftRadius,
+				backgroundColor: computed.backgroundColor,
+				backgroundImage: computed.backgroundImage,
+				backgroundSize: computed.backgroundSize,
+				color: computed.color,
+				appearance: computed.appearance,
+				touchAction: computed.touchAction,
+			};
+		});
+		assert.equal(style.borderWidth, "1px");
+		assert.equal(style.borderStyle, "solid");
+		assert.equal(style.borderColor, "rgb(0, 0, 0)", "outline is black");
+		assert.equal(style.borderRadius, "0px", "corners are square");
+		assert.equal(style.backgroundColor, "rgb(255, 255, 255)");
+		assert.match(style.backgroundImage, /linear-gradient/);
+		assert.match(style.backgroundSize, /6px/);
+		assert.equal(style.color, "rgb(0, 121, 76)", "thumb color is the accent green");
+		assert.equal(style.appearance, "none");
+		assert.equal(style.touchAction, "none", "touch-action is limited to the slider");
+
+		await slider.focus();
+		const outline = await slider.evaluate((element) => {
+			const computed = getComputedStyle(element);
+			return {
+				visible: element.matches(":focus-visible"),
+				width: computed.outlineWidth,
+				style: computed.outlineStyle,
+			};
+		});
+		assert.equal(outline.visible, true);
+		assert.equal(outline.width, "3px");
+		assert.equal(outline.style, "solid");
+
+		await slider.press("Home");
+		const lowest = await readFontSlider(page);
+		assert.equal(lowest.value, "-2");
+		assert.equal(lowest.step, "-2");
+		assert.equal(lowest.storedStep, "-2");
+		assert.ok(Math.abs(lowest.lyricsFont - lowest.bodyFont * 0.8) < 0.01);
+		let chordScale = await page.evaluate(() => {
+			const lyric = Number.parseFloat(
+				getComputedStyle(document.querySelector("#song-lyrics")).fontSize,
+			);
+			const chord = document.querySelector(".lyrics.is-selected .lyric-chord");
+			return {
+				lyric,
+				chord: chord ? Number.parseFloat(getComputedStyle(chord).fontSize) : null,
+			};
+		});
+		assert.ok(chordScale.chord !== null, "a visible chord is measured");
+		assert.ok(
+			Math.abs(chordScale.chord - chordScale.lyric * 0.62) < 0.02,
+			"chords scale with the lyric font",
+		);
+
+		await slider.press("ArrowRight");
+		const middle = await readFontSlider(page);
+		assert.equal(middle.value, "-1", "one arrow key is one integer step");
+		assert.equal(middle.step, "-1");
+		assert.equal(middle.storedStep, "-1");
+
+		await slider.press("End");
+		const highest = await readFontSlider(page);
+		assert.equal(highest.value, "6");
+		assert.equal(highest.step, "6");
+		assert.equal(highest.storedStep, "6");
+		assert.ok(Math.abs(highest.lyricsFont - highest.bodyFont * 1.6) < 0.01);
+		chordScale = await page.evaluate(() => {
+			const lyric = Number.parseFloat(
+				getComputedStyle(document.querySelector("#song-lyrics")).fontSize,
+			);
+			const chord = document.querySelector(".lyrics.is-selected .lyric-chord");
+			return {
+				lyric,
+				chord: chord ? Number.parseFloat(getComputedStyle(chord).fontSize) : null,
+			};
+		});
+		assert.ok(
+			Math.abs(chordScale.chord - chordScale.lyric * 0.62) < 0.02,
+			"chords scale at the top step",
+		);
+
+		await slider.press("ArrowRight");
+		assert.equal(await slider.inputValue(), "6", "the maximum is clamped");
+		await slider.press("ArrowLeft");
+		const afterLeft = await readFontSlider(page);
+		assert.equal(afterLeft.value, "5");
+		assert.equal(afterLeft.step, "5");
+
+		await page.locator("[data-page-heading]").click();
+		await settleFrames(page);
+		const blurred = await readFontSlider(page);
+		assert.equal(blurred.value, "5", "blur does not reset the selected value");
+		assert.equal(blurred.step, "5");
+		assert.equal(blurred.pinned, false);
+		assert.equal(blurred.controlsStyle, null);
+
+		await page.reload({ waitUntil: "load" });
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+		const restored = await readFontSlider(page);
+		assert.equal(restored.value, "5");
+		assert.equal(restored.step, "5");
+		assert.equal(restored.storedStep, "5");
+	} finally {
+		await context.close();
+	}
+});
+
+browserTest("mouse drag keeps the lyric slider fixed while lyrics reflow and restores its footer slot", async () => {
+	const { context, page } = await newPage({ viewport: { width: 390, height: 700 } });
+	try {
+		await page.goto(`${baseURL}/chord-test-three?chords=on`, { waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+		await page.evaluate(() => localStorage.clear());
+		await page.reload({ waitUntil: "load" });
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+		await page.evaluate(() =>
+			window.scrollTo(0, document.documentElement.scrollHeight),
+		);
+		await settleFrames(page);
+
+		const assertSameViewportRect = (actual, expected, label) => {
+			for (const edge of ["left", "top", "width", "height"]) {
+				assert.ok(
+					Math.abs(actual[edge] - expected[edge]) < 0.5,
+					`${label}: slider ${edge} stays at the starting viewport rect`,
+				);
+			}
+		};
+
+		const initial = await readFontSlider(page);
+		assert.equal(initial.value, "0");
+		assert.equal(initial.pinned, false);
+		assert.equal(initial.placeholderHidden, true);
+		assert.ok(Math.abs(initial.lyricsFont - initial.bodyFont) < 0.01);
+
+		await page.evaluate(() => {
+			window.__fontSliderPointerId = null;
+			window.__fontSliderCaptured = false;
+			document
+				.querySelector("[data-font-slider]")
+				.addEventListener("gotpointercapture", () => {
+					window.__fontSliderCaptured = true;
+				}, { once: true });
+			document.addEventListener(
+				"pointerdown",
+				(event) => {
+					if (event.target.matches?.("[data-font-slider]")) {
+						window.__fontSliderPointerId = event.pointerId;
+					}
+				},
+				true,
+			);
+		});
+		const box = await page.locator("[data-font-slider]").boundingBox();
+		const thumbX = box.x + 27.5;
+		const thumbY = box.y + box.height / 2;
+		await page.mouse.move(thumbX, thumbY);
+		await page.mouse.down();
+		await settleFrames(page);
+
+		const pinned = await readFontSlider(page);
+		assert.equal(pinned.pinned, true);
+		assert.equal(pinned.controls.position, "fixed");
+		assert.equal(pinned.placeholderHidden, false);
+		assertSameViewportRect(pinned.slider, initial.slider, "pointer down");
+		assertSameViewportRect(pinned.placeholder, initial.slider, "in-flow placeholder");
+		assert.equal(pinned.fixedCount, 1, "only the slider container is fixed");
+		const capture = await page.evaluate(() => ({
+			pointerId: window.__fontSliderPointerId,
+			captured: window.__fontSliderCaptured,
+		}));
+		assert.ok(Number.isInteger(capture.pointerId), "the primary pointer is tracked");
+		assert.equal(
+			capture.captured,
+			true,
+			"pointer capture is accepted alongside the native range",
+		);
+
+		await page.mouse.move(thumbX + 50, thumbY, { steps: 6 });
+		await settleFrames(page);
+		const dragged = await readFontSlider(page);
+		assert.ok(Number(dragged.value) > Number(initial.value), "drag changes the step");
+		assert.equal(dragged.step, dragged.value);
+		assert.equal(dragged.storedStep, dragged.value);
+		assert.equal(dragged.pinned, true);
+		assertSameViewportRect(dragged.slider, initial.slider, "during reflow");
+		assert.ok(
+			dragged.lyricsHeight > initial.lyricsHeight + 40,
+			"larger lyrics reflow the page",
+		);
+		assert.ok(
+			dragged.footer.documentTop > initial.footer.documentTop + 40,
+			"the footer moves in the document across the drag",
+		);
+
+		await page.evaluate(() => window.scrollBy(0, -120));
+		await settleFrames(page);
+		const scrolled = await readFontSlider(page);
+		assert.ok(
+			Math.abs(scrolled.scrollY - dragged.scrollY) > 40,
+			"the page scrolls behind the held slider",
+		);
+		assert.equal(scrolled.value, dragged.value);
+		assertSameViewportRect(scrolled.slider, initial.slider, "during scroll behind");
+		assert.equal(scrolled.pinned, true);
+		const heldValue = scrolled.value;
+
+		await page.mouse.up();
+		await settleFrames(page);
+		const released = await readFontSlider(page);
+		assert.equal(released.pinned, false);
+		assert.equal(released.controls.position, "static");
+		assert.equal(released.controlsStyle, null);
+		assert.equal(released.placeholderHidden, true);
+		assert.equal(released.fixedCount, 0, "no fixed control or overlay lingers");
+		assert.equal(released.bodyOverflow, "visible");
+		assert.equal(released.htmlOverflow, "visible");
+		assert.equal(released.value, heldValue, "release does not reset the value");
+		assert.equal(released.step, heldValue);
+		assert.equal(released.storedStep, heldValue);
+		assert.equal(
+			await page.evaluate(() => {
+				const slider = document.querySelector("[data-font-slider]");
+				return slider.hasPointerCapture(window.__fontSliderPointerId);
+			}),
+			false,
+			"pointer capture is released with the pin",
+		);
+		assert.ok(
+			released.slider.top >= released.footer.top - 0.5 &&
+				released.slider.bottom <= released.footer.bottom + 0.5,
+			"the slider is back inside the current footer slot",
+		);
+	} finally {
+		await context.close();
+	}
+});
+
+browserTest("touch drag keeps the lyric slider fixed without locking page scroll", async () => {
+	const { context, page } = await newPage({
+		viewport: { width: 390, height: 700 },
+		hasTouch: true,
+	});
+	try {
+		await page.goto(`${baseURL}/chord-test-three?chords=on`, { waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+		await page.evaluate(() =>
+			window.scrollTo(0, document.documentElement.scrollHeight),
+		);
+		await settleFrames(page);
+
+		const initial = await readFontSlider(page);
+		assert.equal(initial.sliderTouchAction, "none");
+		assert.equal(initial.bodyTouchAction, "auto");
+		assert.equal(initial.footerTouchAction, "auto");
+		assert.equal(initial.lyricsTouchAction, "auto");
+
+		await page.evaluate(() => {
+			window.__fontSliderTouchPointerId = null;
+			document.addEventListener(
+				"pointerdown",
+				(event) => {
+					if (event.target.matches?.("[data-font-slider]")) {
+						window.__fontSliderTouchPointerId = event.pointerId;
+					}
+				},
+				true,
+			);
+		});
+		const box = await page.locator("[data-font-slider]").boundingBox();
+		const thumbX = box.x + 27.5;
+		const thumbY = box.y + box.height / 2;
+		const cdp = await context.newCDPSession(page);
+		const touch = (type, points) =>
+			cdp.send("Input.dispatchTouchEvent", {
+				type,
+				touchPoints: points.map((point) => ({
+					x: point.x,
+					y: point.y,
+					id: 1,
+					radiusX: 1,
+					radiusY: 1,
+					force: 1,
+				})),
+			});
+
+		// Real touch events through CDP, not mouse events with a touch flag.
+		await touch("touchStart", [{ x: thumbX, y: thumbY }]);
+		await settleFrames(page);
+		const pinned = await readFontSlider(page);
+		assert.equal(pinned.pinned, true);
+		assert.equal(pinned.controls.position, "fixed");
+		assert.equal(pinned.placeholderHidden, false);
+		const touchCapture = await page.evaluate(() => {
+			const slider = document.querySelector("[data-font-slider]");
+			return {
+				pointerId: window.__fontSliderTouchPointerId,
+				captured: slider.hasPointerCapture(window.__fontSliderTouchPointerId),
+			};
+		});
+		assert.ok(Number.isInteger(touchCapture.pointerId));
+		assert.equal(
+			touchCapture.captured,
+			true,
+			"touch pointer capture works with the native range",
+		);
+
+		for (let step = 1; step <= 5; step++) {
+			await touch("touchMove", [{ x: thumbX + step * 10, y: thumbY }]);
+			await page.waitForTimeout(20);
+		}
+		await settleFrames(page);
+		const dragged = await readFontSlider(page);
+		assert.ok(Number(dragged.value) > Number(initial.value), "touch drag changes the step");
+		assert.equal(dragged.pinned, true);
+		for (const edge of ["left", "top", "width", "height"]) {
+			assert.ok(
+				Math.abs(dragged.slider[edge] - initial.slider[edge]) < 0.5,
+				`touch drag: slider ${edge} stays fixed`,
+			);
+		}
+
+		await page.evaluate(() => window.scrollBy(0, -120));
+		await settleFrames(page);
+		const scrolled = await readFontSlider(page);
+		assert.ok(
+			Math.abs(scrolled.scrollY - dragged.scrollY) > 40,
+			"the page scrolls behind the touch-held slider",
+		);
+		for (const edge of ["left", "top", "width", "height"]) {
+			assert.ok(
+				Math.abs(scrolled.slider[edge] - initial.slider[edge]) < 0.5,
+				`touch scroll: slider ${edge} stays fixed`,
+			);
+		}
+		assert.equal(scrolled.pinned, true);
+
+		const heldValue = scrolled.value;
+		await touch("touchEnd", []);
+		await settleFrames(page);
+		const released = await readFontSlider(page);
+		assert.equal(released.pinned, false);
+		assert.equal(released.controls.position, "static");
+		assert.equal(released.placeholderHidden, true);
+		assert.equal(released.value, heldValue, "touch release does not reset the value");
+		assert.equal(released.step, heldValue);
+		assert.equal(released.storedStep, heldValue);
+		assert.equal(
+			await page.evaluate(() => {
+				const slider = document.querySelector("[data-font-slider]");
+				return slider.hasPointerCapture(window.__fontSliderTouchPointerId);
+			}),
+			false,
+			"touch pointer capture is released",
+		);
+		assert.equal(released.fixedCount, 0);
+		assert.equal(released.bodyOverflow, "visible");
+		assert.equal(released.htmlOverflow, "visible");
+		assert.ok(
+			released.slider.top >= released.footer.top - 0.5 &&
+				released.slider.bottom <= released.footer.bottom + 0.5,
+			"the touch slider returns to the footer slot",
+		);
+		assert.equal(
+			await page.evaluate(() => document.body.getAttribute("style")),
+			null,
+			"no scroll lock is left on the body",
+		);
+	} finally {
+		await context.close();
+	}
+});
+
+browserTest("lyric slider pin cleanup handles blur and pointer cancellation", async () => {
+	const { context, page } = await newPage({
+		viewport: { width: 390, height: 700 },
+		hasTouch: true,
+	});
+	try {
+		await page.goto(`${baseURL}/chord-test-three?chords=on`, { waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+		await page.evaluate(() =>
+			window.scrollTo(0, document.documentElement.scrollHeight),
+		);
+		await settleFrames(page);
+
+		const slider = page.locator("[data-font-slider]");
+		const box = await slider.boundingBox();
+		const thumbX = box.x + 27.5;
+		const thumbY = box.y + box.height / 2;
+		await page.mouse.move(thumbX, thumbY);
+		await page.mouse.down();
+		await settleFrames(page);
+		assert.equal((await readFontSlider(page)).pinned, true);
+		assert.equal(
+			await page.evaluate(() => document.activeElement.id),
+			"lyrics-font-size",
+			"the slider takes focus on press",
+		);
+
+		await page.evaluate(() => document.querySelector("[data-font-slider]").blur());
+		await settleFrames(page);
+		const blurred = await readFontSlider(page);
+		assert.equal(blurred.pinned, false, "blur releases the pin");
+		assert.equal(blurred.controls.position, "static");
+		assert.equal(blurred.placeholderHidden, true);
+		assert.equal(blurred.fixedCount, 0);
+		assert.equal(
+			await page.evaluate(() =>
+				document
+					.querySelector("[data-font-controls]")
+					.style.getPropertyValue("--font-slider-pin-top"),
+			),
+			"",
+			"blur removes the pin position",
+		);
+		await page.mouse.up();
+		await settleFrames(page);
+
+		const cdp = await context.newCDPSession(page);
+		const removed = await slider.boundingBox();
+		const x = removed.x + 27.5;
+		const y = removed.y + removed.height / 2;
+		await cdp.send("Input.dispatchTouchEvent", {
+			type: "touchStart",
+			touchPoints: [{ x, y, id: 1, radiusX: 1, radiusY: 1, force: 1 }],
+		});
+		await settleFrames(page);
+		const pressed = await readFontSlider(page);
+		assert.equal(pressed.pinned, true);
+		const valueBeforeCancel = pressed.value;
+		await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+		await settleFrames(page);
+		const cancelled = await readFontSlider(page);
+		assert.equal(cancelled.pinned, false, "pointercancel releases the pin");
+		assert.equal(cancelled.controls.position, "static");
+		assert.equal(cancelled.placeholderHidden, true);
+		assert.equal(cancelled.fixedCount, 0);
+		assert.equal(cancelled.value, valueBeforeCancel);
+		assert.equal(cancelled.bodyOverflow, "visible");
+		assert.equal(cancelled.htmlOverflow, "visible");
+	} finally {
+		await context.close();
+	}
+});
+
+browserTest("lyric slider keeps the footer on one row at 390px and wraps at 320px", async () => {
+	const { context, page } = await newPage({ viewport: { width: 390, height: 700 } });
+	try {
+		await page.goto(`${baseURL}/chord-test-three?chords=on`, { waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+
+		const mobile = await readFontSlider(page);
+		assert.equal(mobile.bodyFont, 18, "mobile default body size is unchanged");
+		assert.ok(Math.abs(mobile.lyricsFont - mobile.bodyFont) < 0.01);
+		assert.ok(mobile.slider.width >= 94 && mobile.slider.width <= 96);
+		assert.equal(mobile.slider.height, 34);
+		assert.ok(mobile.keySelector, "the key selector is present");
+		assert.ok(
+			mobile.footer.height < 60,
+			`the 390px footer stays on one row (${mobile.footer.height}px)`,
+		);
+		assert.ok(
+			Math.abs(mobile.controls.top - mobile.keySelector.top) < 1,
+			"slider and key selector share the row",
+		);
+		assert.ok(mobile.scrollWidth <= mobile.clientWidth, "390px has no horizontal overflow");
+
+		await page.setViewportSize({ width: 320, height: 700 });
+		await settleFrames(page);
+		const narrow = await readFontSlider(page);
+		assert.equal(narrow.bodyFont, 18);
+		assert.ok(Math.abs(narrow.lyricsFont - narrow.bodyFont) < 0.01);
+		assert.ok(narrow.slider.width >= 94 && narrow.slider.width <= 96);
+		assert.equal(narrow.slider.height, 34);
+		assert.ok(narrow.keySelector);
+		assert.ok(
+			narrow.footer.height > 60,
+			`the 320px footer wraps (${narrow.footer.height}px)`,
+		);
+		assert.ok(
+			narrow.keySelector.top >= narrow.controls.bottom,
+			"the wrapped key selector sits below the slider row",
+		);
+		assert.ok(narrow.scrollWidth <= narrow.clientWidth, "320px has no horizontal overflow");
+		assert.ok(narrow.slider.left >= 0 && narrow.slider.right <= 320);
 	} finally {
 		await context.close();
 	}
@@ -330,6 +952,31 @@ browserTest("no-JS tag and key/chords forms submit GET state", async () => {
 		assert.equal(new URL(page.url()).search, "?tag=test");
 		assert.equal(await page.locator(".home-link").getAttribute("href"), "/?tag=test");
 		assert.equal(await page.locator("[data-font-controls]").isVisible(), false);
+		assert.equal(
+			await page.locator("[data-font-controls] input[type=range]").count(),
+			1,
+			"the native slider is present in the no-JS markup",
+		);
+		assert.equal(
+			await page.locator("[data-font-controls] input[type=range]").isVisible(),
+			false,
+			"the slider stays hidden without JavaScript",
+		);
+		assert.equal(
+			await page.getByRole("slider", { name: "Lyric font size" }).count(),
+			0,
+			"the hidden slider is not exposed without JavaScript",
+		);
+		assert.equal(
+			await page.locator("[data-font-action], .font-button").count(),
+			0,
+			"no separate visible font buttons remain",
+		);
+		assert.equal(
+			await page.locator("#song-lyrics").evaluate((element) => getComputedStyle(element).fontSize),
+			"20px",
+			"no-JS lyrics keep the default size",
+		);
 		assert.equal(await page.locator(".key-submit").isVisible(), true);
 		await page.selectOption("#song-key", "D");
 		await page.locator("#show-chords").check();
@@ -345,6 +992,206 @@ browserTest("no-JS tag and key/chords forms submit GET state", async () => {
 			),
 			["D"],
 		);
+	} finally {
+		await context.close();
+	}
+});
+
+browserTest("chord toggle keeps the footer fixed and reserves hidden chord height", async () => {
+	const { context, page } = await newPage({ viewport: { width: 1280, height: 600 } });
+	try {
+		const settle = () =>
+			page.evaluate(
+				() =>
+					new Promise((resolve) =>
+						requestAnimationFrame(() => requestAnimationFrame(resolve)),
+					),
+			);
+		const scrollToControls = async () => {
+			await page.evaluate(() =>
+				window.scrollTo(0, document.documentElement.scrollHeight),
+			);
+			await settle();
+		};
+		const setChords = async (shown) => {
+			if ((await page.locator("#show-chords").isChecked()) !== shown) {
+				await page.locator("#show-chords").click();
+			}
+			await settle();
+		};
+		const readLayout = () =>
+			page.evaluate(() => {
+				const footer = document.querySelector(".site-footer.song-footer");
+				const controls = document.querySelector(".key-selector");
+				const selected = document.querySelector(
+					"#song-lyrics .lyrics.is-selected:not(.lyrics-mirror)",
+				);
+				const mirror = document.querySelector("#song-lyrics .lyrics-mirror");
+				const lines = selected.querySelectorAll(".lyric-part p");
+				const lastLine = lines[lines.length - 1];
+				const box = (element) => {
+					const rect = element.getBoundingClientRect();
+					return {
+						documentTop: rect.top + window.scrollY,
+						documentBottom: rect.bottom + window.scrollY,
+						viewportTop: rect.top,
+						height: rect.height,
+					};
+				};
+				return {
+					scrollY: window.scrollY,
+					footer: box(footer),
+					controls: box(controls),
+					selectedHeight: box(selected).height,
+					lastLineBottom: box(lastLine).documentBottom,
+					hidden: selected.classList.contains("chords-hidden"),
+					mirror: mirror
+						? {
+								key: mirror.dataset.mirrorFor,
+								visibility: getComputedStyle(mirror).visibility,
+								ariaHidden: mirror.getAttribute("aria-hidden"),
+								inert: mirror.hasAttribute("inert"),
+							}
+						: null,
+				};
+			});
+		const assertFixed = (before, after, label) => {
+			for (const part of ["footer", "controls"]) {
+				assert.ok(
+					Math.abs(after[part].documentTop - before[part].documentTop) < 0.5,
+					`${label}: ${part} document position is fixed`,
+				);
+				assert.ok(
+					Math.abs(after[part].viewportTop - before[part].viewportTop) < 0.5,
+					`${label}: ${part} viewport position is fixed`,
+				);
+			}
+			assert.ok(
+				Math.abs(after.scrollY - before.scrollY) < 0.5,
+				`${label}: scroll position is fixed`,
+			);
+		};
+		const assertCompact = (hidden, shown, label) => {
+			assert.equal(hidden.hidden, true, `${label}: chords are hidden`);
+			assert.equal(shown.hidden, false, `${label}: chords are shown`);
+			assert.ok(
+				hidden.selectedHeight < shown.selectedHeight - 4,
+				`${label}: hidden lyrics are compact`,
+			);
+			assert.ok(
+				hidden.lastLineBottom < shown.lastLineBottom - 4,
+				`${label}: hidden lyrics end above the shown lyrics`,
+			);
+		};
+		const assertMirror = async (label) => {
+			assert.equal(
+				await page.locator("#song-lyrics .lyrics-mirror").count(),
+				1,
+				`${label}: exactly one mirror`,
+			);
+			const layout = await readLayout();
+			assert.equal(layout.mirror?.ariaHidden, "true", `${label}: mirror is aria-hidden`);
+			assert.equal(layout.mirror?.inert, true, `${label}: mirror is inert`);
+			assert.equal(layout.mirror?.visibility, "hidden", `${label}: mirror is not visible`);
+			assert.equal(
+				await page.locator("#song-lyrics .lyrics-mirror[data-lyrics-key]").count(),
+				0,
+				`${label}: mirror is not a key target`,
+			);
+			assert.equal(
+				await page.locator("#song-lyrics .lyrics-mirror.is-selected").count(),
+				0,
+				`${label}: mirror is not a selected article`,
+			);
+		};
+
+		await page.goto(`${baseURL}/chord-test-three?chords=on`, { waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector(".lyrics-mirror", { state: "attached" });
+		await assertMirror("direct URL with chords");
+		const fontSlider = page.getByRole("slider", { name: "Lyric font size" });
+		await fontSlider.focus();
+		await fontSlider.press("ArrowRight");
+		await fontSlider.press("ArrowRight");
+		await settle();
+		assert.equal(await fontStep(page), "2");
+		await scrollToControls();
+
+		const desktopShown = await readLayout();
+		assert.ok(desktopShown.scrollY > 0, "desktop page is scrolled to the controls");
+		await setChords(false);
+		const desktopHidden = await readLayout();
+		assertFixed(desktopShown, desktopHidden, "desktop chords hidden");
+		assertCompact(desktopHidden, desktopShown, "desktop chords hidden");
+		await setChords(true);
+		const desktopShownAgain = await readLayout();
+		assertFixed(desktopHidden, desktopShownAgain, "desktop chords shown");
+		assertCompact(desktopHidden, desktopShownAgain, "desktop chords shown");
+
+		await page.selectOption("#song-key", "D");
+		await page.waitForFunction(() => {
+			const selected = document.querySelector(
+				"#song-lyrics .lyrics.is-selected:not(.lyrics-mirror)",
+			);
+			const mirror = document.querySelector("#song-lyrics .lyrics-mirror");
+			return (
+				selected?.dataset.lyricsKey === "D" &&
+				mirror?.dataset.mirrorFor === "D"
+			);
+		});
+		await settle();
+		await scrollToControls();
+		const keyShown = await readLayout();
+		await setChords(false);
+		const keyHidden = await readLayout();
+		assertFixed(keyShown, keyHidden, "changed key");
+		assertCompact(keyHidden, keyShown, "changed key");
+		await assertMirror("changed key");
+
+		await page.setViewportSize({ width: 390, height: 700 });
+		await settle();
+		await scrollToControls();
+		const mobileHidden = await readLayout();
+		assert.ok(mobileHidden.scrollY > 0, "mobile page is scrolled to the controls");
+		await setChords(true);
+		const mobileShown = await readLayout();
+		assertFixed(mobileHidden, mobileShown, "mobile width");
+		assertCompact(mobileHidden, mobileShown, "mobile width");
+		await assertMirror("mobile width");
+
+		await page.locator(".home-link").click();
+		await page.waitForSelector(".song-list");
+		await page.locator('a.song-link[href="/chord-test-three"]').click();
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector(".lyrics-mirror", { state: "attached" });
+		await scrollToControls();
+		const htmxHidden = await readLayout();
+		await setChords(true);
+		const htmxShown = await readLayout();
+		assertFixed(htmxHidden, htmxShown, "htmx navigation");
+		assertCompact(htmxHidden, htmxShown, "htmx navigation");
+
+		await page.goto(`${baseURL}/chord-test-three`, { waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector(".lyrics-mirror", { state: "attached" });
+		await scrollToControls();
+		const directHidden = await readLayout();
+		assert.equal(directHidden.hidden, true);
+		await setChords(true);
+		const directShown = await readLayout();
+		assertFixed(directHidden, directShown, "direct hidden URL");
+		assertCompact(directHidden, directShown, "direct hidden URL");
+
+		await page.emulateMedia({ media: "print" });
+		await settle();
+		assert.equal(
+			await page
+				.locator("#song-lyrics .lyrics-mirror")
+				.evaluate((element) => getComputedStyle(element).display),
+			"none",
+			"print omits the measurement mirror",
+		);
+		await page.emulateMedia({ media: "screen" });
 	} finally {
 		await context.close();
 	}
