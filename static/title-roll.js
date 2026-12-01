@@ -4,6 +4,13 @@
 	const FADE_START_DELAY = 0;
 	const FADE_STAGGER = 50;
 	const LETTER_STAGGER = 200;
+	const BOUNCE_SPREAD = 60;
+	const BOUNCE_ACCELERATION = 420;
+	const BOUNCE_IMPULSE = 120;
+	const BOUNCE_RESTITUTION = 0.3;
+	const BOUNCE_MAX_VELOCITY = 600;
+	const BOUNCE_VIEWPORT_MARGIN = 8;
+	const BOUNCE_REBOUND = 20;
 	const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const ALPHABETS = {
 		lower: " abcdefghijklmnopqrstuvwxyz",
@@ -55,12 +62,99 @@
 		});
 	};
 
+	const initTitleBounce = (title, letters) => {
+		const trigger = document.createElement("button");
+		trigger.type = "button";
+		trigger.className = "title-roll-trigger";
+		trigger.setAttribute("aria-label", title.getAttribute("aria-label") ?? "Songs");
+		trigger.append(...letters);
+		title.replaceChildren(trigger);
+
+		const offsets = letters.map((_, index) =>
+			letters.length === 1 ? 0 : (index / (letters.length - 1)) * 2 - 1,
+		);
+		let spread = 0;
+		let velocity = 0;
+		let limit = BOUNCE_SPREAD;
+		let frame = 0;
+		let lastTime = 0;
+
+		const clear = () => {
+			for (const letter of letters) {
+				letter.style.removeProperty("translate");
+				letter.style.removeProperty("will-change");
+			}
+		};
+
+		const measureLimit = () => {
+			const rect = trigger.getBoundingClientRect();
+			const viewport = document.documentElement.clientWidth || window.innerWidth;
+			return Math.max(
+				0,
+				Math.min(
+					BOUNCE_SPREAD,
+					rect.left - BOUNCE_VIEWPORT_MARGIN,
+					viewport - BOUNCE_VIEWPORT_MARGIN - rect.right,
+				),
+			);
+		};
+
+		const step = (time) => {
+			frame = 0;
+			if (!title.isConnected || !trigger.isConnected) {
+				lastTime = 0;
+				return;
+			}
+			const delta = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 1 / 60;
+			lastTime = time;
+			if (spread > 0) velocity -= BOUNCE_ACCELERATION * delta;
+			spread += velocity * delta;
+			if (spread <= 0) {
+				spread = 0;
+				if (velocity < 0) {
+					velocity = -velocity * BOUNCE_RESTITUTION;
+					if (velocity < BOUNCE_REBOUND) velocity = 0;
+				}
+			} else if (spread >= limit) {
+				spread = limit;
+				if (velocity > 0) velocity = 0;
+			}
+			if (velocity > BOUNCE_MAX_VELOCITY) velocity = BOUNCE_MAX_VELOCITY;
+			if (spread === 0 && velocity === 0) {
+				clear();
+				lastTime = 0;
+				return;
+			}
+			letters.forEach((letter, index) => {
+				letter.style.translate = `${(spread * offsets[index]).toFixed(2)}px`;
+				letter.style.willChange = "translate";
+			});
+			frame = requestAnimationFrame(step);
+		};
+
+		const tap = () => {
+			if (!trigger.isConnected) return;
+			limit = measureLimit();
+			velocity = Math.min(
+				BOUNCE_MAX_VELOCITY,
+				Math.max(0, velocity) + BOUNCE_IMPULSE,
+			);
+			if (!frame) {
+				lastTime = 0;
+				frame = requestAnimationFrame(step);
+			}
+		};
+
+		trigger.addEventListener("click", tap);
+	};
+
 	const initTitle = () => {
 		const title = document.querySelector("[data-rolling-title]");
 		if (!title || title.dataset.rollingInitialized || !window.RollingNumber) return;
 		const letters = [...title.querySelectorAll("[data-letter]")];
 		if (!letters.length) return;
 		title.dataset.rollingInitialized = "true";
+		initTitleBounce(title, letters);
 
 		const items = letters.map((element) => {
 			const target = element.dataset.letter;

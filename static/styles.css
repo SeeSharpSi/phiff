@@ -66,6 +66,29 @@ a:focus-visible {
 	--rn-mask: none;
 }
 
+.title-roll-trigger {
+	display: inline;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	line-height: inherit;
+	text-align: inherit;
+	text-transform: inherit;
+	cursor: pointer;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+	appearance: none;
+}
+
+.title-roll-trigger:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 4px;
+}
+
 .list-toolbar {
 	display: flex;
 	justify-content: flex-end;
