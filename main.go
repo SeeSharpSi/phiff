@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/signal"
 	"path"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -99,6 +100,41 @@ func newApp(songs []song.Song) (*app, error) {
 	}, nil
 }
 
+// resolveCapo reads the requested capo fret. An absent parameter keeps the
+// song's stored default; an explicit 0 means no capo.
+func resolveCapo(query url.Values, fallback int) (int, error) {
+	values, present := query["capo"]
+	if !present {
+		return fallback, nil
+	}
+	raw := ""
+	if len(values) > 0 {
+		raw = values[0]
+	}
+	capo, err := strconv.Atoi(raw)
+	if err != nil || capo < 0 || capo > song.MaxCapo {
+		return 0, errors.New("invalid capo")
+	}
+	return capo, nil
+}
+
+// capoShapeKey maps a sounding key to the written chord-shape key by shifting
+// its pitch down by the capo fret.
+func capoShapeKey(options []song.KeyOption, sounding string, capo int) (string, bool) {
+	for _, option := range options {
+		if option.Value != sounding {
+			continue
+		}
+		shapePitch := ((option.Pitch-capo)%12 + 12) % 12
+		for _, shape := range options {
+			if shape.Pitch == shapePitch {
+				return shape.Value, true
+			}
+		}
+	}
+	return "", false
+}
+
 func (a *app) serveStatic(w http.ResponseWriter, r *http.Request) {
 	rel := strings.TrimPrefix(r.URL.Path, "/static/")
 	name := path.Clean(rel)
@@ -164,7 +200,13 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		item := view.item
 		title = item.Title
+		selectedCapo, err := resolveCapo(query, item.Capo)
+		if err != nil {
+			http.Error(w, "invalid capo", http.StatusBadRequest)
+			return
+		}
 		selectedKey := query.Get("key")
+		capoOn := query.Get("capoOn") == "on"
 		keyOptions := []song.KeyOption(nil)
 		variants := make([]templates.LyricsVariant, 0, len(view.options))
 		if len(view.options) > 0 {
@@ -175,20 +217,30 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "invalid key", http.StatusBadRequest)
 				return
 			}
+			shapeKey := selectedKey
+			if capoOn {
+				var ok bool
+				shapeKey, ok = capoShapeKey(view.options, selectedKey, selectedCapo)
+				if !ok {
+					http.Error(w, "invalid key", http.StatusBadRequest)
+					return
+				}
+			}
 			keyOptions = make([]song.KeyOption, len(view.options))
 			copy(keyOptions, view.options)
 			for index := range keyOptions {
 				keyOptions[index].Selected = keyOptions[index].Value == selectedKey
 				variants = append(variants, templates.LyricsVariant{
 					Key:      keyOptions[index].Value,
+					Pitch:    keyOptions[index].Pitch,
 					Song:     view.variants[keyOptions[index].Value],
-					Selected: keyOptions[index].Selected,
+					Selected: keyOptions[index].Value == shapeKey,
 				})
 			}
 		} else {
 			variants = append(variants, templates.LyricsVariant{Song: item, Selected: true})
 		}
-		page = templates.SongPage(item, keyOptions, query.Get("chords") == "on", variants, templates.KnownTags(allTags, selectedTags))
+		page = templates.SongPage(item, keyOptions, selectedCapo, capoOn, query.Get("chords") == "on", variants, templates.KnownTags(allTags, selectedTags))
 	}
 
 	fragment := r.Header.Get("HX-Request") == "true" &&

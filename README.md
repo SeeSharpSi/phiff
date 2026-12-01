@@ -85,7 +85,25 @@ A part may also, or instead, use `chordLines` for displayed chord rows that are 
 
 Chord-only parts need no `lines`, and a part with both renders its chord rows above its lyrics. A present `chordLines` must be a nonempty array of nonempty rows containing nonblank string cells; malformed shapes stop startup with row/cell context. Every token is validated at startup with the same chord-symbol validation as word chords, and valid source bytes are preserved. Rendered `chordLines` count as chords for visibility, key requirements, and key options, including `N.C.`-only rows; they transpose once at startup with the same spelling rules as word chords. When chords are hidden, chord rows disappear and chord-only parts are hidden entirely so no empty heading remains.
 
-Songs with transposable chords in their rendered order show a key selector. All transpositions are built once at startup; switching keys updates the displayed lyrics without a request or per-request transposition. Songs with only `N.C.` annotations get the chord-visibility control but no key selector. A key query is ignored for songs without pitched rendered chords; on pitched songs an unknown key returns `400 Bad Request`. The selected key and chord visibility are kept in the URL, so links and reloads restore the same view.
+Songs with transposable chords in their rendered order show a key selector. All transpositions are built once at startup; switching keys updates the displayed lyrics without a request or per-request transposition. Songs with only `N.C.` annotations get the chord-visibility control but no key selector or capo controls. A key query is ignored for songs without pitched rendered chords; on pitched songs an unknown key returns `400 Bad Request`. The selected key and chord visibility are kept in the URL, so links and reloads restore the same view.
+
+## Capo
+
+An optional top-level `capo` integer records the song's default capo fret, from `0` (no capo) through `12`. Omitted means `0`. The value is performance metadata; it never changes the stored key or chord symbols:
+
+```json
+{
+  "title": "Song title",
+  "key": "F",
+  "capo": 3,
+  "parts": {"verse": {"label": "Verse", "lines": [["Sing"]], "chords": [["F"]]}},
+  "order": ["verse"]
+}
+```
+
+The song answer always keeps `key` as the sounding key. Pitched songs show the key selector, a capo toggle, and a capo fret selector. The toggle defaults off. With the capo off, the displayed chord shapes match the selected key. With the capo on, the displayed shapes are shifted down by the capo fret while the key selector keeps the same sounding key: key `F` with capo `3` displays `D` shapes, and capo `5` displays `C` shapes. Turning the capo on or off never changes the key selection. Changing the key while the capo is on changes both the sounding key and the displayed shapes. Capo controls are hidden when a song has no pitched chords.
+
+The capo and toggle submit as `capo` and `capoOn=on` in the native GET form. On a song page, absent `capo` selects the song's stored default, an explicit `capo=0` means no capo, and an invalid or out-of-range value returns `400 Bad Request` with `invalid capo`. With JavaScript, changing the capo or toggle updates the URL immediately without a request, keeps `tag`, `key`, and `chords`, preserves `history.state`, and leaves the default capo out of the URL; an explicit non-default `capo=0` stays in the URL. `capoOn` appears only while the toggle is on.
 
 ## Container
 

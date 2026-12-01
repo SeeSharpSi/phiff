@@ -545,3 +545,54 @@ func TestLoadDirChordErrorContext(t *testing.T) {
 		}
 	}
 }
+
+func TestSongCapoDefaultsAndValidation(t *testing.T) {
+	base := `{"title":"Capo","key":"C","parts":{"v":{"lines":["a"]}},"order":["v"]`
+	var omitted Song
+	if err := json.Unmarshal([]byte(base+`}`), &omitted); err != nil {
+		t.Fatal(err)
+	}
+	if omitted.Capo != 0 {
+		t.Fatalf("omitted capo = %d, want 0", omitted.Capo)
+	}
+	if err := omitted.Validate(); err != nil {
+		t.Fatalf("default capo rejected: %v", err)
+	}
+	for _, want := range []struct {
+		json string
+		capo int
+	}{
+		{`"capo":0`, 0},
+		{`"capo":3`, 3},
+		{`"capo":12`, 12},
+	} {
+		var item Song
+		if err := json.Unmarshal([]byte(base+`,`+want.json+`}`), &item); err != nil {
+			t.Fatal(err)
+		}
+		if item.Capo != want.capo {
+			t.Fatalf("capo = %d, want %d", item.Capo, want.capo)
+		}
+		if err := item.Validate(); err != nil {
+			t.Fatalf("capo %d rejected: %v", want.capo, err)
+		}
+	}
+	for _, raw := range []string{`-1`, `13`, `"3"`, `3.5`} {
+		var item Song
+		if err := json.Unmarshal([]byte(base+`,"capo":`+raw+`}`), &item); err == nil && item.Validate() == nil {
+			t.Fatalf("capo %s accepted", raw)
+		}
+	}
+}
+
+func TestCapoLabels(t *testing.T) {
+	want := []string{
+		"No capo", "1st fret", "2nd fret", "3rd fret", "4th fret", "5th fret",
+		"6th fret", "7th fret", "8th fret", "9th fret", "10th fret", "11th fret", "12th fret",
+	}
+	for capo, label := range want {
+		if got := CapoLabel(capo); got != label {
+			t.Errorf("CapoLabel(%d) = %q, want %q", capo, got, label)
+		}
+	}
+}

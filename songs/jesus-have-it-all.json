@@ -1,12 +1,13 @@
 {
   "title": "Jesus Have It All",
   "author": "Jeremy Riddle",
-  "key": "D",
+  "key": "F",
+  "capo": 3,
   "parts": {
     "intro": {
       "label": "Intro",
       "chordLines": [
-        ["D", "Aadd4/C#", "Em7", "G2", "D"]
+        ["F", "Cadd4/E", "Gm7", "Bb2", "F"]
       ]
     },
     "v1": {
@@ -19,11 +20,11 @@
         ["Jesus,", "have", "it", "all"]
       ],
       "chords": [
-        [null, null, null, "D", null, null, null, null],
-        [null, null, null, "Aadd4/C#", null, null, null, null],
-        [null, null, null, null, null, "Em7"],
-        [null, null, null, null, null, "G2"],
-        [null, null, null, "D"]
+        [null, null, null, "F", null, null, null, null],
+        [null, null, null, "Cadd4/E", null, null, null, null],
+        [null, null, null, null, null, "Gm7"],
+        [null, null, null, null, null, "Bb2"],
+        [null, null, null, "F"]
       ]
     },
     "v2": {
@@ -36,11 +37,11 @@
         ["Jesus,", "have", "it", "all"]
       ],
       "chords": [
-        [null, null, null, null, "D", null, null, null, null, null],
-        [null, null, "Aadd4/C#", null, null, null],
-        [null, null, null, null, null, "Em7"],
-        [null, null, null, null, null, "G2"],
-        [null, null, null, "D"]
+        [null, null, null, null, "F", null, null, null, null, null],
+        [null, null, "Cadd4/E", null, null, null],
+        [null, null, null, null, null, "Gm7"],
+        [null, null, null, null, null, "Bb2"],
+        [null, null, null, "F"]
       ]
     },
     "ch1": {
@@ -57,15 +58,15 @@
         ["Jesus", "have", "it", "all"]
       ],
       "chords": [
-        [null, null, null, "G"],
-        [null, null, null, "Bm7"],
-        [null, null, null, null, "Asus4"],
-        [null, null, null, null, null, "Em7"],
-        [null, null, null, "G"],
-        [null, null, null, "Bm7"],
-        [null, null, null, null, "Asus4"],
-        [null, null, null, "Em7"],
-        [null, null, null, "D"]
+        [null, null, null, "Bb"],
+        [null, null, null, "Dm7"],
+        [null, null, null, null, "Csus4"],
+        [null, null, null, null, null, "Gm7"],
+        [null, null, null, "Bb"],
+        [null, null, null, "Dm7"],
+        [null, null, null, null, "Csus4"],
+        [null, null, null, "Gm7"],
+        [null, null, null, "F"]
       ]
     },
     "v3": {
@@ -78,11 +79,11 @@
         ["Jesus,", "have", "us", "all"]
       ],
       "chords": [
-        [null, null, null, "D", null, null, null, null],
-        [null, null, null, null, null, "Aadd4/C#", null, null, null],
-        [null, null, "Em7"],
-        [null, null, "G"],
-        [null, null, null, "D"]
+        [null, null, null, "F", null, null, null, null],
+        [null, null, null, null, null, "Cadd4/E", null, null, null],
+        [null, null, "Gm7"],
+        [null, null, "Bb"],
+        [null, null, null, "F"]
       ]
     },
     "v4": {
@@ -95,11 +96,11 @@
         ["Jesus", "have", "it", "all"]
       ],
       "chords": [
-        [null, null, null, "D", null, null, null, null],
-        [null, null, null, "Aadd4/C#", null, null, null, null],
-        [null, null, null, null, null, "Em7"],
-        [null, null, "G"],
-        [null, null, null, "D"]
+        [null, null, null, "F", null, null, null, null],
+        [null, null, null, "Cadd4/E", null, null, null, null],
+        [null, null, null, null, null, "Gm7"],
+        [null, null, "Bb"],
+        [null, null, null, "F"]
       ]
     },
     "ch2": {
@@ -120,25 +121,25 @@
         ["Jesus", "have", "it", "all"]
       ],
       "chords": [
-        [null, null, null, "G"],
-        [null, null, null, "Bm7"],
-        [null, null, null, null, "Asus4"],
-        [null, null, null, null, null, "Em7"],
-        [null, null, null, "G"],
-        [null, null, null, "Bm7"],
-        [null, null, null, null, "Asus4"],
-        [null, null, null, "Em7"],
-        [null, null, null, "G"],
-        [null, null, null, "Bm7"],
-        [null, null, null, "Asus4"],
-        [null, null, null, "Em7"],
-        [null, null, null, "D"]
+        [null, null, null, "Bb"],
+        [null, null, null, "Dm7"],
+        [null, null, null, null, "Csus4"],
+        [null, null, null, null, null, "Gm7"],
+        [null, null, null, "Bb"],
+        [null, null, null, "Dm7"],
+        [null, null, null, null, "Csus4"],
+        [null, null, null, "Gm7"],
+        [null, null, null, "Bb"],
+        [null, null, null, "Dm7"],
+        [null, null, null, "Csus4"],
+        [null, null, null, "Gm7"],
+        [null, null, null, "F"]
       ]
     },
     "instrumental": {
       "label": "Instrumental",
       "chordLines": [
-        ["G", "Bm7", "Asus4", "Em7"]
+        ["Bb", "Dm7", "Csus4", "Gm7"]
       ]
     },
     "outro": {
@@ -161,21 +162,21 @@
         ["King", "Jesus,", "have", "it", "all"]
       ],
       "chords": [
-        [null, null, "G"],
-        [null, null, "Bm7"],
-        ["Asus4", null, "Em7"],
-        [null, null, "G"],
-        [null, null, "Bm7"],
-        ["Asus4", null, null, "Em7", null, null],
-        [null, null, null, "G"],
-        [null, null, null, "Bm7"],
-        ["Asus4", null, "Em7"],
-        [null, null, null, "G"],
-        [null, null, "Bm7"],
-        ["Asus4", null, "Em7"],
-        [null, null, null, "G2"],
-        ["G2", null, null, null],
-        ["G2", null, null, null, null]
+        [null, null, "Bb"],
+        [null, null, "Dm7"],
+        ["Csus4", null, "Gm7"],
+        [null, null, "Bb"],
+        [null, null, "Dm7"],
+        ["Csus4", null, null, "Gm7", null, null],
+        [null, null, null, "Bb"],
+        [null, null, null, "Dm7"],
+        ["Csus4", null, "Gm7"],
+        [null, null, null, "Bb"],
+        [null, null, "Dm7"],
+        ["Csus4", null, "Gm7"],
+        [null, null, null, "Bb2"],
+        ["Bb2", null, null, null],
+        ["Bb2", null, null, null, null]
       ]
     }
   },

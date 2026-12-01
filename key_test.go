@@ -150,6 +150,9 @@ func TestChordlessSongHidesKeySelector(t *testing.T) {
 	if res.Code != http.StatusOK || strings.Contains(res.Body.String(), "song-key") {
 		t.Fatalf("chordless song response = %d %q", res.Code, res.Body.String())
 	}
+	if strings.Contains(res.Body.String(), "song-capo") || strings.Contains(res.Body.String(), "capo-on") {
+		t.Fatalf("chordless song rendered capo controls: %s", res.Body.String())
+	}
 }
 
 func TestKeySelectorCanonicalModeLabel(t *testing.T) {

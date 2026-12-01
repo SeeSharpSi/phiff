@@ -176,6 +176,8 @@ const readFontSlider = (page) =>
 		const footerLeft = document.querySelector(".song-footer-left");
 		const home = document.querySelector(".home-link");
 		const keySelector = document.querySelector(".key-selector");
+		const capo = document.querySelector("#song-capo");
+		const capoOn = document.querySelector("#capo-on");
 		const lyrics = document.querySelector("#song-lyrics");
 		const box = (element) => {
 			const rect = element.getBoundingClientRect();
@@ -214,6 +216,8 @@ const readFontSlider = (page) =>
 			footerLeft: box(footerLeft),
 			home: box(home),
 			keySelector: keySelector ? box(keySelector) : null,
+			capo: capo ? box(capo) : null,
+			capoOn: capoOn ? box(capoOn) : null,
 			placeholder: box(placeholder),
 			placeholderHidden: placeholder.hidden,
 			pinned: controls.classList.contains("is-pinned"),
@@ -845,12 +849,20 @@ browserTest("lyric slider keeps the footer on one row at 390px and wraps at 320p
 		assert.equal(mobile.slider.height, 34);
 		assert.ok(mobile.keySelector, "the key selector is present");
 		assert.ok(
-			mobile.footer.height < 60,
+			mobile.footer.height < 110,
 			`the 390px footer stays on one row (${mobile.footer.height}px)`,
 		);
 		assert.ok(
-			Math.abs(mobile.controls.top - mobile.keySelector.top) < 1,
-			"slider and key selector share the row",
+			Math.abs(
+				mobile.controls.top +
+					mobile.controls.height / 2 -
+					(mobile.keySelector.top + mobile.keySelector.height / 2),
+			) < 1,
+			"slider and key selector stack are centred on the same row",
+		);
+		assert.ok(
+			Math.abs(mobile.capo.top - (mobile.keySelector.top + 44)) < 0.5,
+			"the 390px capo row sits below the key selector",
 		);
 		assert.ok(
 			Math.abs(mobile.slider.left - (mobile.home.right + 10)) < 0.5,
@@ -875,7 +887,7 @@ browserTest("lyric slider keeps the footer on one row at 390px and wraps at 320p
 		assert.equal(narrow.slider.height, 34);
 		assert.ok(narrow.keySelector);
 		assert.ok(
-			narrow.footer.height > 60,
+			narrow.footer.height > 110,
 			`the 320px footer wraps (${narrow.footer.height}px)`,
 		);
 		assert.ok(
@@ -926,7 +938,7 @@ browserTest("grown slider fills chorded and chordless footers and pin placeholde
 					`${label}: chord/key gap matches the Home gap (${layout.keySelector.left - layout.slider.right}px)`,
 				);
 				assert.ok(
-					layout.footer.height < 60,
+					layout.footer.height < 110,
 					`${label}: footer stays on one row (${layout.footer.height}px)`,
 				);
 			} else {
@@ -1010,6 +1022,11 @@ browserTest("grown slider fills chorded and chordless footers and pin placeholde
 			null,
 			"the chordless song has no key selector",
 		);
+		assert.equal(
+			(await readFontSlider(page)).capo,
+			null,
+			"the chordless song has no capo control",
+		);
 		await pinAndRestore("desktop chordless");
 
 		await page.setViewportSize({ width: 390, height: 700 });
@@ -1037,7 +1054,7 @@ browserTest("503 and transport failures keep DOM and URL and offer a retry", asy
 		assert.equal(await page.locator("[data-nav-error] a").getAttribute("href"), "/amazing-grace");
 		await context.unroute("**/amazing-grace");
 		await context.route("**/chord-test", (route) => route.abort("failed"));
-		await page.locator(".song-link").nth(1).click();
+		await page.locator('a.song-link[href="/chord-test"]').click();
 		await page.waitForSelector("[data-nav-error]");
 		assert.equal(new URL(page.url()).pathname, "/");
 		assert.equal(await page.locator(".song-list").count(), 1);
@@ -1050,7 +1067,7 @@ browserTest("503 and transport failures keep DOM and URL and offer a retry", asy
 		await page.locator('.tag-option input[value="test"]').check();
 		await page.waitForSelector("[data-nav-error]");
 		assert.equal(new URL(page.url()).search, "");
-		assert.equal(await page.locator(".song-link").count(), 6);
+		assert.equal(await page.locator(".song-link").count(), 7);
 		assert.equal(await page.locator("[data-nav-error] a").getAttribute("href"), "/?tag=test");
 	} finally {
 		await context.close();
@@ -1073,8 +1090,8 @@ browserTest("latest tap wins and an aborted request is not an error", async () =
 			await sleep(80);
 			await route.continue().catch(() => {});
 		});
-		await page.locator(".song-link").nth(0).click();
-		await page.locator(".song-link").nth(1).click();
+		await page.locator('a.song-link[href="/amazing-grace"]').click();
+		await page.locator('a.song-link[href="/chord-test"]').click();
 		await page.waitForSelector(".song-page");
 		assert.equal(new URL(page.url()).pathname, "/chord-test");
 		assert.equal(await page.locator("[data-nav-error]").count(), 0);
@@ -1202,6 +1219,29 @@ browserTest("no-JS tag and key/chords forms submit GET state", async () => {
 			),
 			["D"],
 		);
+		assert.equal(await page.locator("#capo-on").isVisible(), true);
+		assert.equal(await page.locator("#capo-on").isChecked(), false);
+		assert.equal(await page.locator("#song-capo").inputValue(), "0");
+		await page.selectOption("#song-capo", "4");
+		await page.locator("#capo-on").check();
+		await page.click(".key-submit");
+		await page.waitForFunction(() => location.search.includes("capo=4") && location.search.includes("capoOn=on"));
+		const nativeCapoURL = new URL(page.url()).search;
+		assert.match(nativeCapoURL, /tag=test/);
+		assert.match(nativeCapoURL, /key=D/);
+		assert.match(nativeCapoURL, /capo=4/);
+		assert.match(nativeCapoURL, /capoOn=on/);
+		assert.match(nativeCapoURL, /chords=on/);
+		assert.equal(await page.locator("#song-capo").inputValue(), "4");
+		assert.equal(await page.locator("#capo-on").isChecked(), true);
+		assert.deepEqual(
+			await page.locator("#song-lyrics .lyrics.is-selected:not(.lyrics-mirror)").evaluate((node) => [
+				node.dataset.lyricsKey,
+				node.querySelector(".lyric-chord")?.textContent ?? "",
+			]),
+			["Bb", "Bb"],
+			"capo 4 maps sounding D to Bb shapes",
+		);
 
 		await page.setViewportSize({ width: 390, height: 700 });
 		await page.waitForTimeout(100);
@@ -1230,7 +1270,7 @@ browserTest("no-JS tag and key/chords forms submit GET state", async () => {
 		assert.equal(noJsFooter.controls, "none", "no-JS controls take no space");
 		assert.equal(noJsFooter.placeholder, "none", "no-JS placeholder takes no space");
 		assert.ok(
-			noJsFooter.footer.height < 60,
+			noJsFooter.footer.height < 110,
 			`the no-JS footer stays on one row (${noJsFooter.footer.height}px)`,
 		);
 		assert.ok(noJsFooter.home.left >= 0, "the no-JS Home link stays on screen");
@@ -1241,6 +1281,158 @@ browserTest("no-JS tag and key/chords forms submit GET state", async () => {
 		assert.ok(
 			noJsFooter.scrollWidth <= noJsFooter.clientWidth,
 			"the no-JS footer does not overflow",
+		);
+	} finally {
+		await context.close();
+	}
+});
+
+browserTest("capo toggle maps sounding keys to shapes and updates the URL without a request", async () => {
+	const { context, page } = await newPage();
+	try {
+		await page.goto(`${baseURL}/capo-test?chords=on`, { waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+
+		assert.equal(await page.getByRole("combobox", { name: "Capo" }).count(), 1);
+		assert.equal(await page.getByRole("checkbox", { name: "Apply capo" }).count(), 1);
+		assert.equal(await page.locator("#capo-on").isChecked(), false, "capo toggle defaults off");
+		assert.equal(await page.locator("#song-key").inputValue(), "F");
+		assert.equal(await page.locator("#song-capo").inputValue(), "3");
+		const labels = await page
+			.locator("#song-capo option")
+			.evaluateAll((nodes) => nodes.map((node) => node.textContent));
+		assert.deepEqual(labels, [
+			"No capo",
+			"1st fret",
+			"2nd fret",
+			"3rd fret",
+			"4th fret",
+			"5th fret",
+			"6th fret",
+			"7th fret",
+			"8th fret",
+			"9th fret",
+			"10th fret",
+			"11th fret",
+			"12th fret",
+		]);
+		const selected = () =>
+			page.locator("#song-lyrics .lyrics.is-selected:not(.lyrics-mirror)").evaluate((node) => ({
+				key: node.dataset.lyricsKey,
+				chord: node.querySelector(".lyric-chord")?.textContent ?? "",
+			}));
+		assert.deepEqual(await selected(), { key: "F", chord: "F" }, "capo off shows F shapes");
+
+		const styles = await page.evaluate(() => {
+			const read = (selector) => {
+				const element = document.querySelector(selector);
+				const computed = getComputedStyle(element);
+				const rect = element.getBoundingClientRect();
+				return {
+					height: rect.height,
+					top: rect.top,
+					left: rect.left,
+					borderWidth: computed.borderTopWidth,
+					borderStyle: computed.borderTopStyle,
+					borderColor: computed.borderTopColor,
+					paddingTop: computed.paddingTop,
+					paddingRight: computed.paddingRight,
+					paddingBottom: computed.paddingBottom,
+					paddingLeft: computed.paddingLeft,
+					fontFamily: computed.fontFamily,
+					fontSize: computed.fontSize,
+					fontWeight: computed.fontWeight,
+					backgroundColor: computed.backgroundColor,
+					borderRadius: computed.borderTopLeftRadius,
+				};
+			};
+			return { key: read("#song-key"), capo: read("#song-capo"), capoOn: read("#capo-on") };
+		});
+		for (const property of [
+			"height",
+			"borderWidth",
+			"borderStyle",
+			"borderColor",
+			"paddingTop",
+			"paddingRight",
+			"paddingBottom",
+			"paddingLeft",
+			"fontFamily",
+			"fontSize",
+			"fontWeight",
+			"backgroundColor",
+			"borderRadius",
+		]) {
+			assert.equal(styles.capo[property], styles.key[property], `capo matches key ${property}`);
+		}
+		assert.equal(styles.capoOn.height, 34, "capo toggle matches control height");
+		assert.ok(styles.capoOn.left < styles.capo.left, "capo toggle sits left of the capo select");
+		assert.ok(styles.capo.top > styles.key.top, "capo select sits below the key select");
+
+		const historyLength = await page.evaluate(() => history.length);
+		await page.evaluate(() => history.replaceState({ capoTest: 1 }, "", location.href));
+		let songRequests = 0;
+		page.on("request", (request) => {
+			if (new URL(request.url()).pathname === "/capo-test") songRequests++;
+		});
+
+		await page.locator("#capo-on").check();
+		await page.waitForFunction(() => location.search.includes("capoOn=on"));
+		assert.equal(await page.locator("#song-key").inputValue(), "F", "toggling keeps the key value");
+		assert.deepEqual(await selected(), { key: "D", chord: "D" }, "F capo 3 on shows D shapes");
+		let url = new URL(page.url());
+		assert.equal(url.searchParams.get("key"), "F");
+		assert.equal(url.searchParams.get("capo"), null, "default capo stays out of the URL");
+		assert.equal(url.searchParams.get("capoOn"), "on");
+		assert.equal(songRequests, 0, "toggle causes no request");
+		assert.equal(await page.evaluate(() => history.length), historyLength, "toggle does not push history");
+		assert.deepEqual(await page.evaluate(() => history.state), { capoTest: 1 }, "toggle preserves history state");
+
+		await page.selectOption("#song-capo", "5");
+		await page.waitForFunction(() => location.search.includes("capo=5"));
+		assert.equal(await page.locator("#song-key").inputValue(), "F");
+		assert.deepEqual(await selected(), { key: "C", chord: "C" }, "F capo 5 on shows C shapes");
+		assert.equal(songRequests, 0, "capo change causes no request");
+
+		await page.selectOption("#song-capo", "3");
+		await page.selectOption("#song-key", "G");
+		await page.waitForFunction(() => location.search.includes("key=G"));
+		assert.deepEqual(await selected(), { key: "E", chord: "E" }, "G capo 3 on shows E shapes");
+		assert.equal(await page.getByRole("combobox", { name: "Key" }).inputValue(), "G");
+		assert.equal(new URL(page.url()).searchParams.get("capo"), null, "default capo 3 stays out of the URL");
+		assert.equal(songRequests, 0, "key change causes no request");
+
+		await page.locator("#capo-on").uncheck();
+		await page.waitForFunction(() => !location.search.includes("capoOn="));
+		assert.equal(await page.locator("#song-key").inputValue(), "G", "toggling off keeps the key value");
+		assert.deepEqual(await selected(), { key: "G", chord: "G" }, "capo off shows G shapes");
+		url = new URL(page.url());
+		assert.equal(url.searchParams.get("capo"), null, "default capo 3 stays out of the URL");
+		assert.equal(songRequests, 0, "toggle off causes no request");
+
+		await page.locator("#capo-on").check();
+		await page.waitForFunction(() => location.search.includes("capoOn=on"));
+		assert.equal(await page.locator("#song-key").inputValue(), "G");
+		assert.deepEqual(await selected(), { key: "E", chord: "E" }, "toggling on again restores E shapes");
+
+		await page.selectOption("#song-capo", "0");
+		await page.waitForFunction(() => location.search.includes("capo=0"));
+		assert.equal(await page.locator("#song-capo").inputValue(), "0");
+		assert.deepEqual(await selected(), { key: "G", chord: "G" }, "capo zero keeps G shapes");
+		await page.reload({ waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		url = new URL(page.url());
+		assert.equal(url.searchParams.get("capo"), "0", "explicit capo=0 survives reload");
+		assert.equal(url.searchParams.get("capoOn"), "on");
+		assert.equal(await page.locator("#song-capo").inputValue(), "0");
+		assert.equal(await page.locator("#capo-on").isChecked(), true);
+		assert.equal(await page.locator("#song-key").inputValue(), "G");
+		assert.deepEqual(await selected(), { key: "G", chord: "G" });
+		assert.equal(
+			await page.locator("#song-lyrics .lyrics:not(.lyrics-mirror)").count(),
+			12,
+			"all key variants remain",
 		);
 	} finally {
 		await context.close();

@@ -482,10 +482,24 @@
 		syncLyricsMirror();
 	};
 
-	const updateSongURL = () => {		const selector = document.querySelector("#song-key");
+	const updateSongURL = () => {
+		const selector = document.querySelector("#song-key");
+		const capo = document.querySelector("#song-capo");
+		const capoOn = document.querySelector("#capo-on");
 		const toggle = document.querySelector("#show-chords");
 		const url = new URL(window.location.href);
 		if (selector) url.searchParams.set("key", selector.value);
+		if (capo) {
+			const fallback = Number.parseInt(capo.dataset.capoDefault ?? "0", 10);
+			const value = Number.parseInt(capo.value, 10);
+			if (Number.isInteger(fallback) && value === fallback) {
+				url.searchParams.delete("capo");
+			} else {
+				url.searchParams.set("capo", capo.value);
+			}
+		}
+		if (capoOn?.checked) url.searchParams.set("capoOn", "on");
+		else url.searchParams.delete("capoOn");
 		if (toggle?.checked) url.searchParams.set("chords", "on");
 		else url.searchParams.delete("chords");
 		window.history.replaceState(window.history.state, "", url);
@@ -500,6 +514,39 @@
 		ensureLyricsMirror();
 	};
 
+	const selectedPitch = () => {
+		const selector = document.querySelector("#song-key");
+		if (!selector || selector.selectedIndex < 0) return null;
+		return selector.selectedIndex;
+	};
+
+	const capoFret = () => {
+		const capo = document.querySelector("#song-capo");
+		const value = Number.parseInt(capo?.value ?? "", 10);
+		return Number.isInteger(value) ? value : 0;
+	};
+
+	// The key selector always shows the sounding key. With the capo applied,
+	// the displayed chord shapes sit a fret lower per capo step.
+	const shapeKey = () => {
+		const selector = document.querySelector("#song-key");
+		if (!selector) return null;
+		const capoOn = document.querySelector("#capo-on")?.checked === true;
+		if (!capoOn) return selector.value;
+		const pitch = selectedPitch();
+		if (pitch === null) return selector.value;
+		const shapePitch = ((pitch - capoFret()) % 12 + 12) % 12;
+		const article = document.querySelector(
+			`#song-lyrics .lyrics[data-lyrics-pitch="${shapePitch}"]:not(.lyrics-mirror)`,
+		);
+		return article?.dataset.lyricsKey ?? null;
+	};
+
+	const selectShape = () => {
+		const key = shapeKey();
+		if (key) selectKey(key);
+	};
+
 	const hideKeySubmit = (form) => {
 		const submit = form?.querySelector("[data-native-submit]");
 		if (submit) submit.hidden = true;
@@ -507,13 +554,13 @@
 	const initKeySelector = () => {
 		const selector = document.querySelector("#song-key");
 		if (!selector) return;
-		selectKey(selector.value);
+		selectShape();
 		const form = selector.closest("form.key-form");
 		if (form && !form.dataset.bound) {
 			form.dataset.bound = "true";
 			form.addEventListener("submit", (event) => {
 				event.preventDefault();
-				selectKey(selector.value);
+				selectShape();
 				syncChordVisibility();
 				updateSongURL();
 			});
@@ -522,9 +569,26 @@
 		if (selector.dataset.bound) return;
 		selector.dataset.bound = "true";
 		selector.addEventListener("change", () => {
-			selectKey(selector.value);
+			selectShape();
 			updateSongURL();
 		});
+	};
+
+	const initCapoSelector = () => {
+		const capo = document.querySelector("#song-capo");
+		const capoOn = document.querySelector("#capo-on");
+		const updateCapo = () => {
+			selectShape();
+			updateSongURL();
+		};
+		if (capo && !capo.dataset.bound) {
+			capo.dataset.bound = "true";
+			capo.addEventListener("change", updateCapo);
+		}
+		if (capoOn && !capoOn.dataset.bound) {
+			capoOn.dataset.bound = "true";
+			capoOn.addEventListener("change", updateCapo);
+		}
 	};
 
 	const applyFontStep = () => {
@@ -649,6 +713,7 @@
 		destroyDisconnected();
 		syncChordVisibility();
 		initKeySelector();
+		initCapoSelector();
 		ensureLyricsMirror();
 		hideChordOnlySubmit();
 		hideTagSubmit();

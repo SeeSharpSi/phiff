@@ -11,6 +11,7 @@ type KeyOption struct {
 	Value    string
 	Label    string
 	Selected bool
+	Pitch    int
 }
 
 var chromaticKeys = []struct {
@@ -48,7 +49,7 @@ func (s Song) KeyOptions(selected string) []KeyOption {
 			}
 			label += " (original)"
 		}
-		options[i] = KeyOption{Value: value, Label: label, Selected: selected == value}
+		options[i] = KeyOption{Value: value, Label: label, Selected: selected == value, Pitch: key.pitch}
 	}
 	return options
 }

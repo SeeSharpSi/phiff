@@ -217,11 +217,14 @@ func TestEmbeddedSongRendersChordLinesAndKeyVariants(t *testing.T) {
 	if len(view.options) != 12 || len(view.variants) != 12 {
 		t.Fatalf("cached variants = options %d, songs %d", len(view.options), len(view.variants))
 	}
-	if view.originalKey != "D" {
-		t.Fatalf("original key = %q, want D", view.originalKey)
+	if view.originalKey != "F" {
+		t.Fatalf("original key = %q, want F", view.originalKey)
 	}
-	original := view.variants["D"].Parts["intro"].ChordLines
-	if !reflect.DeepEqual(original, [][]string{{"D", "Aadd4/C#", "Em7", "G2", "D"}}) {
+	if view.item.Capo != 3 {
+		t.Fatalf("embedded song capo = %d, want 3", view.item.Capo)
+	}
+	original := view.variants["F"].Parts["intro"].ChordLines
+	if !reflect.DeepEqual(original, [][]string{{"F", "Cadd4/E", "Gm7", "Bb2", "F"}}) {
 		t.Fatalf("original intro chord lines = %#v", original)
 	}
 	for _, option := range view.options {
@@ -244,23 +247,27 @@ func TestEmbeddedSongRendersChordLinesAndKeyVariants(t *testing.T) {
 	body := res.Body.String()
 	for _, want := range []string{
 		`<select id="song-key" name="key" aria-label="Key">`,
-		`<option value="D" selected>`,
+		`<option value="F" selected>`,
 		`<h2>Intro</h2>`,
-		`<span class="chord-token">D</span>`,
-		`<span class="chord-token">Aadd4/C#</span>`,
-		`<span class="chord-token">Em7</span>`,
-		`<span class="chord-token">G2</span>`,
+		`<span class="chord-token">F</span>`,
+		`<span class="chord-token">Cadd4/E</span>`,
+		`<span class="chord-token">Gm7</span>`,
+		`<span class="chord-token">Bb2</span>`,
 		`<h2>Instrumental</h2>`,
-		`<span class="chord-token">Bm7</span>`,
-		`<span class="chord-token">Asus4</span>`,
+		`<span class="chord-token">Dm7</span>`,
+		`<span class="chord-token">Csus4</span>`,
 		`<input id="show-chords" type="checkbox" name="chords" value="on" checked`,
+		`<input id="capo-on" type="checkbox" name="capoOn" value="on" aria-label="Apply capo">`,
+		`<select id="song-capo" name="capo" aria-label="Capo" data-capo-default="3">`,
+		`<option value="3" selected>3rd fret</option>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("rendered page missing %q: %s", want, body)
 		}
 	}
-	if got := strings.Count(body, `<option value="`); got != 12 {
-		t.Fatalf("key options rendered = %d, want 12: %s", got, body)
+	keySelect := regexp.MustCompile(`(?s)<select id="song-key".*?</select>`).FindString(body)
+	if got := strings.Count(keySelect, `<option value="`); got != 12 {
+		t.Fatalf("key options rendered = %d, want 12: %s", got, keySelect)
 	}
 	sections := regexp.MustCompile(`(?s)<section class="lyric-part is-chord-only">.*?</section>`).FindAllString(body, -1)
 	seen := map[string]bool{}
@@ -298,6 +305,113 @@ func TestEmbeddedSongRendersChordLinesAndKeyVariants(t *testing.T) {
 	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/jesus-have-it-all?key=H", nil))
 	if res.Code != http.StatusBadRequest {
 		t.Fatalf("GET key=H = %d, want 400", res.Code)
+	}
+	res = httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/jesus-have-it-all?key=F&capo=3&capoOn=on&chords=on", nil))
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET capo F/3 on = %d: %s", res.Code, res.Body.String())
+	}
+	capoBody := res.Body.String()
+	if !strings.Contains(capoBody, `<option value="F" selected>`) {
+		t.Fatalf("capo page lost sounding key F: %s", capoBody)
+	}
+	selected := regexp.MustCompile(`(?s)<article class="lyrics is-selected[^"]*"[^>]*>.*?</article>`).FindString(capoBody)
+	if !strings.Contains(selected, `data-lyrics-key="D"`) || !strings.Contains(selected, `<span class="chord-token">D</span>`) {
+		t.Fatalf("sounding F with capo 3 did not render D shapes: %q", selected)
+	}
+}
+
+func TestCapoMapsSoundingKeyToShapeVariants(t *testing.T) {
+	item := song.Song{
+		Slug:  "capo-song",
+		Title: "Capo Song",
+		Key:   "F",
+		Capo:  3,
+		Parts: map[string]song.Part{
+			"verse": {
+				Label:     "Verse",
+				Lines:     []string{"Sing"},
+				WordLines: [][]string{{"Sing"}},
+				Chords:    [][]*string{{ptr("F")}},
+			},
+		},
+		Order: []string{"verse"},
+	}
+	handler, err := newApp([]song.Song{item})
+	if err != nil {
+		t.Fatal(err)
+	}
+	selectedArticle := func(t *testing.T, body string) string {
+		t.Helper()
+		article := regexp.MustCompile(`(?s)<article class="lyrics is-selected[^"]*"[^>]*>.*?</article>`).FindString(body)
+		if article == "" {
+			t.Fatalf("no selected lyrics article: %s", body)
+		}
+		return article
+	}
+	tests := []struct {
+		name, path, wantKey, wantChord, wantShape string
+		wantCapo                                  string
+		wantToggle                                bool
+	}{
+		{name: "clean default is written shapes", path: "/capo-song", wantKey: `value="F" selected`, wantChord: "F", wantShape: "F", wantCapo: `value="3" selected>3rd fret`},
+		{name: "capo on no key keeps original sounding key and original shapes", path: "/capo-song?capoOn=on", wantKey: `value="F" selected`, wantChord: "D", wantShape: "D", wantCapo: `value="3" selected>3rd fret`, wantToggle: true},
+		{name: "sounding F capo 3 shows D shapes", path: "/capo-song?key=F&capo=3&capoOn=on", wantKey: `value="F" selected`, wantChord: "D", wantShape: "D", wantCapo: `value="3" selected>3rd fret`, wantToggle: true},
+		{name: "sounding F capo 5 shows C shapes", path: "/capo-song?key=F&capo=5&capoOn=on", wantKey: `value="F" selected`, wantChord: "C", wantShape: "C", wantCapo: `value="5" selected>5th fret`, wantToggle: true},
+		{name: "sounding G capo 3 shows E shapes", path: "/capo-song?key=G&capo=3&capoOn=on", wantKey: `value="G" selected`, wantChord: "E", wantShape: "E", wantCapo: `value="3" selected>3rd fret`, wantToggle: true},
+		{name: "capo off shows selected sounding shapes", path: "/capo-song?key=G&capo=3", wantKey: `value="G" selected`, wantChord: "G", wantShape: "G", wantCapo: `value="3" selected>3rd fret`},
+		{name: "explicit capo zero", path: "/capo-song?capo=0", wantKey: `value="F" selected`, wantChord: "F", wantShape: "F", wantCapo: `value="0" selected>No capo`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			if res.Code != http.StatusOK {
+				t.Fatalf("GET %s = %d: %s", tt.path, res.Code, res.Body.String())
+			}
+			body := res.Body.String()
+			if !strings.Contains(body, tt.wantKey) {
+				t.Fatalf("key selection missing %q: %s", tt.wantKey, body)
+			}
+			if !strings.Contains(body, tt.wantCapo) {
+				t.Fatalf("capo selection missing %q: %s", tt.wantCapo, body)
+			}
+			article := selectedArticle(t, body)
+			if !strings.Contains(article, `data-lyrics-key="`+tt.wantShape+`"`) {
+				t.Fatalf("selected article is not shape %q: %s", tt.wantShape, article)
+			}
+			if !strings.Contains(article, `<span class="lyric-chord">`+tt.wantChord+`</span>`) {
+				t.Fatalf("selected article missing chord %q: %s", tt.wantChord, article)
+			}
+			checked := strings.Contains(body, `id="capo-on" type="checkbox" name="capoOn" value="on" checked`)
+			if checked != tt.wantToggle {
+				t.Fatalf("capo toggle checked = %v, want %v", checked, tt.wantToggle)
+			}
+			if !strings.Contains(body, `>F (original)</option>`) {
+				t.Fatalf("sounding original key option missing: %s", body)
+			}
+		})
+	}
+}
+
+func TestCapoRejectsInvalidValues(t *testing.T) {
+	handler := testApp(t)
+	for _, path := range []string{
+		"/amazing-grace?capo=-1",
+		"/amazing-grace?capo=13",
+		"/amazing-grace?capo=abc",
+		"/amazing-grace?capo=",
+	} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, path, nil))
+		if res.Code != http.StatusBadRequest || strings.TrimSpace(res.Body.String()) != "invalid capo" {
+			t.Fatalf("GET %s = %d %q", path, res.Code, res.Body.String())
+		}
+	}
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/amazing-grace?capoOn=on&key=H", nil))
+	if res.Code != http.StatusBadRequest || strings.TrimSpace(res.Body.String()) != "invalid key" {
+		t.Fatalf("capo-on invalid key = %d %q", res.Code, res.Body.String())
 	}
 }
 
@@ -523,6 +637,9 @@ func TestNoChordSongRendersWithoutKeySelector(t *testing.T) {
 	}
 	if strings.Contains(body, `id="song-key"`) {
 		t.Fatalf("N.C.-only song rendered a key selector: %s", body)
+	}
+	if strings.Contains(body, `id="song-capo"`) || strings.Contains(body, `id="capo-on"`) {
+		t.Fatalf("N.C.-only song rendered capo controls: %s", body)
 	}
 
 	res = httptest.NewRecorder()

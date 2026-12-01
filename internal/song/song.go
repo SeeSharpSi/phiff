@@ -170,11 +170,39 @@ func (p Part) MarshalJSON() ([]byte, error) {
 	}{p.Label, lines, p.Chords, p.ChordLines})
 }
 
+// MaxCapo is the highest selectable capo fret.
+const MaxCapo = 12
+
+// CapoLabel returns the selector label for a capo fret.
+func CapoLabel(capo int) string {
+	if capo == 0 {
+		return "No capo"
+	}
+	return fmt.Sprintf("%d%s fret", capo, ordinalSuffix(capo))
+}
+
+func ordinalSuffix(value int) string {
+	if value%100 >= 11 && value%100 <= 13 {
+		return "th"
+	}
+	switch value % 10 {
+	case 1:
+		return "st"
+	case 2:
+		return "nd"
+	case 3:
+		return "rd"
+	default:
+		return "th"
+	}
+}
+
 type Song struct {
 	Slug   string          `json:"-"`
 	Title  string          `json:"title"`
 	Author string          `json:"author,omitempty"`
 	Key    string          `json:"key,omitempty"`
+	Capo   int             `json:"capo,omitempty"`
 	Tags   []string        `json:"tags,omitempty"`
 	Parts  map[string]Part `json:"parts"`
 	Order  []string        `json:"order"`
@@ -237,6 +265,9 @@ func (s Song) Validate() error {
 		if _, _, _, ok := parseKey(key); !ok {
 			return fmt.Errorf("invalid key %q", s.Key)
 		}
+	}
+	if s.Capo < 0 || s.Capo > MaxCapo {
+		return fmt.Errorf("capo must be between 0 and %d", MaxCapo)
 	}
 	for _, tag := range s.Tags {
 		if NormalizeTag(tag) == "" {

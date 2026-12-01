@@ -1,0 +1,18 @@
+{
+  "title": "Capo Test",
+  "key": "F",
+  "capo": 3,
+  "tags": ["capo"],
+  "parts": {
+    "verse": {
+      "label": "Verse",
+      "lines": [
+        ["Sing", "the", "song"]
+      ],
+      "chords": [
+        ["F", null, "F"]
+      ]
+    }
+  },
+  "order": ["verse"]
+}

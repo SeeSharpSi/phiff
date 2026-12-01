@@ -12,7 +12,7 @@ func TestKeyOptions(t *testing.T) {
 	if len(options) != 12 {
 		t.Fatalf("got %d options, want 12", len(options))
 	}
-	if options[7] != (KeyOption{Value: "G", Label: "G (original)", Selected: true}) {
+	if options[7] != (KeyOption{Value: "G", Label: "G (original)", Selected: true, Pitch: 7}) {
 		t.Fatalf("original option = %#v", options[7])
 	}
 	if got := s.KeyOptions("A")[9].Selected; !got {
@@ -21,7 +21,7 @@ func TestKeyOptions(t *testing.T) {
 
 	s.Key = "Bb major"
 	options = s.KeyOptions("")
-	if options[10] != (KeyOption{Value: "Bb", Label: "Bb major (original)", Selected: true}) {
+	if options[10] != (KeyOption{Value: "Bb", Label: "Bb major (original)", Selected: true, Pitch: 10}) {
 		t.Fatalf("flat original option = %#v", options[10])
 	}
 	s.Key = "F#m"
@@ -240,7 +240,7 @@ func TestKeyOptionsCanonicalModeSpelling(t *testing.T) {
 	if len(options) != 12 {
 		t.Fatalf("options = %d", len(options))
 	}
-	if options[0] != (KeyOption{Value: "C", Label: "C major (original)", Selected: true}) {
+	if options[0] != (KeyOption{Value: "C", Label: "C major (original)", Selected: true, Pitch: 0}) {
 		t.Fatalf("major option = %#v", options[0])
 	}
 
@@ -249,7 +249,7 @@ func TestKeyOptionsCanonicalModeSpelling(t *testing.T) {
 	if len(options) != 12 {
 		t.Fatalf("minor options = %d", len(options))
 	}
-	if options[0] != (KeyOption{Value: "C", Label: "C minor (original)", Selected: true}) {
+	if options[0] != (KeyOption{Value: "C", Label: "C minor (original)", Selected: true, Pitch: 0}) {
 		t.Fatalf("minor option = %#v", options[0])
 	}
 }

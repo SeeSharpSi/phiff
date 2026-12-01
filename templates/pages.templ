@@ -3,6 +3,7 @@ package templates
 import (
 	"net/url"
 	"slices"
+	"strconv"
 	"worship-site/internal/song"
 )
 
@@ -157,8 +158,9 @@ templ SongList(songs []song.Song, tags []string, selectedTags []string) {
 	</main>
 }
 
-templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool, variants []LyricsVariant, selectedTags []string) {
+templ SongPage(item song.Song, keyOptions []song.KeyOption, selectedCapo int, capoOn bool, chordsVisible bool, variants []LyricsVariant, selectedTags []string) {
 	{{ homeURL := "/" + TagQuery(selectedTags) }}
+	{{ capoOptions := CapoOptions(selectedCapo) }}
 	<main id="content" class="page song-page">
 		<header class="page-header song-header">
 			<h1 tabindex="-1" data-page-heading>{ item.Title }</h1>
@@ -168,7 +170,7 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool, 
 		</header>
 		<div id="song-lyrics">
 			for _, variant := range variants {
-				@LyricsArticle(variant.Song, variant.Key, variant.Selected, chordsVisible)
+				@LyricsArticle(variant.Song, variant.Key, variant.Pitch, variant.Selected, chordsVisible)
 			}
 		</div>
 		<footer class="site-footer song-footer">
@@ -194,15 +196,35 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool, 
 							}
 						</label>
 						if len(keyOptions) > 0 {
-							<select id="song-key" name="key" aria-label="Key">
-								for _, option := range keyOptions {
-									if option.Selected {
-										<option value={ option.Value } selected>{ option.Label }</option>
-									} else {
-										<option value={ option.Value }>{ option.Label }</option>
+							<div class="key-stack">
+								<select id="song-key" name="key" aria-label="Key">
+									for _, option := range keyOptions {
+										if option.Selected {
+											<option value={ option.Value } selected>{ option.Label }</option>
+										} else {
+											<option value={ option.Value }>{ option.Label }</option>
+										}
 									}
-								}
-							</select>
+								</select>
+								<div class="capo-controls">
+									<label class="capo-toggle">
+										if capoOn {
+											<input id="capo-on" type="checkbox" name="capoOn" value="on" checked aria-label="Apply capo" />
+										} else {
+											<input id="capo-on" type="checkbox" name="capoOn" value="on" aria-label="Apply capo" />
+										}
+									</label>
+									<select id="song-capo" name="capo" aria-label="Capo" data-capo-default={ strconv.Itoa(item.Capo) }>
+										for _, option := range capoOptions {
+											if option.Selected {
+												<option value={ option.Value } selected>{ option.Label }</option>
+											} else {
+												<option value={ option.Value }>{ option.Label }</option>
+											}
+										}
+									</select>
+								</div>
+							</div>
 						}
 						<button class="key-submit" type="submit" data-native-submit>Update</button>
 					</form>
@@ -212,8 +234,8 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool, 
 	</main>
 }
 
-templ LyricsArticle(item song.Song, key string, selected bool, chordsVisible bool) {
-	<article class={ "lyrics", templ.KV("is-selected", selected), templ.KV("chords-hidden", !chordsVisible) } data-lyrics-key={ key } aria-label={ item.Title }>
+templ LyricsArticle(item song.Song, key string, pitch int, selected bool, chordsVisible bool) {
+	<article class={ "lyrics", templ.KV("is-selected", selected), templ.KV("chords-hidden", !chordsVisible) } data-lyrics-key={ key } data-lyrics-pitch={ strconv.Itoa(pitch) } aria-label={ item.Title }>
 		for _, partKey := range item.Order {
 			{{ part := item.Parts[partKey] }}
 			<section class={ "lyric-part", templ.KV("is-chord-only", part.IsChordOnly()) }>
