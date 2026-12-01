@@ -154,6 +154,74 @@ func transpositionSong(key string, rows [][]*string) Song {
 
 func chord(value string) *string { return &value }
 
+func TestTransposeChordLinesAndPreservesOriginalBytes(t *testing.T) {
+	input := Song{
+		Title: "Intro",
+		Key:   "C",
+		Order: []string{"intro"},
+		Parts: map[string]Part{
+			"intro": {
+				Label:      "Intro",
+				ChordLines: [][]string{{"G/B", "N.C.", " C6/9 ", "F"}, {"Am7", "C"}},
+			},
+		},
+	}
+	got, err := input.Transpose("D")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{{"A/C#", "N.C.", " D6/9 ", "G"}, {"Bm7", "D"}}
+	if !reflect.DeepEqual(got.Parts["intro"].ChordLines, want) {
+		t.Fatalf("chordLines = %#v, want %#v", got.Parts["intro"].ChordLines, want)
+	}
+	if !reflect.DeepEqual(input.Parts["intro"].ChordLines, [][]string{{"G/B", "N.C.", " C6/9 ", "F"}, {"Am7", "C"}}) {
+		t.Fatalf("input chordLines mutated: %#v", input.Parts["intro"].ChordLines)
+	}
+	original, err := input.Transpose("C")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(original.Parts["intro"].ChordLines, input.Parts["intro"].ChordLines) {
+		t.Fatalf("original key changed chordLines: %#v", original.Parts["intro"].ChordLines)
+	}
+	if err := input.Validate(); err != nil {
+		t.Fatalf("chordLines song rejected: %v", err)
+	}
+}
+
+func TestTransposeChordLineErrorsHaveContext(t *testing.T) {
+	s := Song{
+		Key:   "C",
+		Order: []string{"intro"},
+		Parts: map[string]Part{
+			"intro": {Label: "Intro", ChordLines: [][]string{{"C", "?"}}},
+		},
+	}
+	if _, err := s.Transpose("D"); err == nil || !strings.Contains(err.Error(), `part "intro" chordLines row 0 chord 1`) || !strings.Contains(err.Error(), "unsupported chord") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestTransposeChordLinesNoChordOnlyKeepsKeyOptionsHidden(t *testing.T) {
+	s := Song{
+		Key:   "C",
+		Order: []string{"intro"},
+		Parts: map[string]Part{
+			"intro": {Label: "Intro", ChordLines: [][]string{{"N.C.", "n.c."}}},
+		},
+	}
+	if s.KeyOptions("") != nil {
+		t.Fatal("N.C.-only chordLines offered key options")
+	}
+	got, err := s.Transpose("D")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Parts["intro"].ChordLines, [][]string{{"N.C.", "n.c."}}) {
+		t.Fatalf("N.C. chordLines changed: %#v", got.Parts["intro"].ChordLines)
+	}
+}
+
 func TestTransposeNoChordVariants(t *testing.T) {
 	s := transpositionSong("C", [][]*string{{chord("N.C"), chord("n.c."), chord("C")}})
 	got, err := s.Transpose("D")

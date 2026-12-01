@@ -13,18 +13,35 @@ import (
 )
 
 type Part struct {
-	Label     string      `json:"label"`
-	Lines     []string    `json:"lines"` // Display projection of each lyric line.
-	WordLines [][]string  `json:"-"`     // Aligned with Lines; nil row means string line, nonnil empty row means empty word array.
-	Chords    [][]*string `json:"-"`     // Aligned with Lines and words; nil row/cell means no chord annotation.
+	Label      string      `json:"label"`
+	Lines      []string    `json:"lines"`      // Display projection of each lyric line.
+	WordLines  [][]string  `json:"-"`          // Aligned with Lines; nil row means string line, nonnil empty row means empty word array.
+	Chords     [][]*string `json:"-"`          // Aligned with Lines and words; nil row/cell means no chord annotation.
+	ChordLines [][]string  `json:"chordLines"` // Displayed chord rows, each an ordered list of chord tokens.
+}
+
+// HasLyrics reports whether a part has at least one nonblank lyric line.
+func (p Part) HasLyrics() bool {
+	for _, line := range p.Lines {
+		if strings.TrimSpace(line) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// IsChordOnly reports whether a part displays chords without any lyrics.
+func (p Part) IsChordOnly() bool {
+	return len(p.ChordLines) > 0 && !p.HasLyrics()
 }
 
 func (p *Part) UnmarshalJSON(data []byte) error {
 	var decoded Part
 	var raw struct {
-		Label  string          `json:"label"`
-		Lines  json.RawMessage `json:"lines"`
-		Chords json.RawMessage `json:"chords"`
+		Label      string          `json:"label"`
+		Lines      json.RawMessage `json:"lines"`
+		Chords     json.RawMessage `json:"chords"`
+		ChordLines json.RawMessage `json:"chordLines"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
@@ -66,6 +83,39 @@ func (p *Part) UnmarshalJSON(data []byte) error {
 			decoded.WordLines[i][j] = *word
 		}
 		decoded.Lines[i] = strings.Join(decoded.WordLines[i], " ")
+	}
+	if len(raw.ChordLines) != 0 && !bytes.Equal(bytes.TrimSpace(raw.ChordLines), []byte("null")) {
+		var rows []json.RawMessage
+		if err := json.Unmarshal(raw.ChordLines, &rows); err != nil {
+			return fmt.Errorf("chordLines must be an array of chord rows: %w", err)
+		}
+		if len(rows) == 0 {
+			return fmt.Errorf("chordLines must not be empty")
+		}
+		decoded.ChordLines = make([][]string, len(rows))
+		for i, row := range rows {
+			trimmedRow := bytes.TrimSpace(row)
+			if len(trimmedRow) == 0 || trimmedRow[0] != '[' {
+				return fmt.Errorf("chordLines row %d: expected an array of chords", i)
+			}
+			var cells []*string
+			if err := json.Unmarshal(row, &cells); err != nil {
+				return fmt.Errorf("chordLines row %d: expected an array of chords: %w", i, err)
+			}
+			if len(cells) == 0 {
+				return fmt.Errorf("chordLines row %d: row must not be empty", i)
+			}
+			decoded.ChordLines[i] = make([]string, len(cells))
+			for j, cell := range cells {
+				if cell == nil {
+					return fmt.Errorf("chordLines row %d cell %d: expected string", i, j)
+				}
+				if strings.TrimSpace(*cell) == "" {
+					return fmt.Errorf("chordLines row %d cell %d: chord must not be blank", i, j)
+				}
+				decoded.ChordLines[i][j] = *cell
+			}
+		}
 	}
 	if len(raw.Chords) == 0 || bytes.Equal(bytes.TrimSpace(raw.Chords), []byte("null")) {
 		*p = decoded
@@ -113,10 +163,11 @@ func (p Part) MarshalJSON() ([]byte, error) {
 		lines = mixed
 	}
 	return json.Marshal(struct {
-		Label  string      `json:"label"`
-		Lines  any         `json:"lines"`
-		Chords [][]*string `json:"chords,omitempty"`
-	}{p.Label, lines, p.Chords})
+		Label      string      `json:"label"`
+		Lines      any         `json:"lines"`
+		Chords     [][]*string `json:"chords,omitempty"`
+		ChordLines [][]string  `json:"chordLines,omitempty"`
+	}{p.Label, lines, p.Chords, p.ChordLines})
 }
 
 type Song struct {
@@ -203,15 +254,8 @@ func (s Song) Validate() error {
 		if !ok {
 			return fmt.Errorf("order references undefined part %q", key)
 		}
-		nonblank := false
-		for _, line := range part.Lines {
-			if strings.TrimSpace(line) != "" {
-				nonblank = true
-				break
-			}
-		}
-		if !nonblank {
-			return fmt.Errorf("ordered part %q must contain nonblank lyrics", key)
+		if !part.HasLyrics() && len(part.ChordLines) == 0 {
+			return fmt.Errorf("ordered part %q must contain nonblank lyrics or chord lines", key)
 		}
 	}
 	for partKey, part := range s.Parts {
@@ -222,6 +266,19 @@ func (s Song) Validate() error {
 				}
 				if err := validateChord(*chord); err != nil {
 					return fmt.Errorf("part %q line %d cell %d: %w", partKey, lineIndex, cellIndex, err)
+				}
+			}
+		}
+		if part.ChordLines != nil && len(part.ChordLines) == 0 {
+			return fmt.Errorf("part %q chordLines must not be empty", partKey)
+		}
+		for rowIndex, row := range part.ChordLines {
+			if len(row) == 0 {
+				return fmt.Errorf("part %q chordLines row %d: row must not be empty", partKey, rowIndex)
+			}
+			for cellIndex, chord := range row {
+				if err := validateChord(chord); err != nil {
+					return fmt.Errorf("part %q chordLines row %d cell %d: %w", partKey, rowIndex, cellIndex, err)
 				}
 			}
 		}

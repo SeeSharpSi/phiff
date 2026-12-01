@@ -404,6 +404,31 @@ a:focus-visible {
 	}
 }
 
+.chord-progression {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25em;
+	margin: 0 0 12px;
+	font-size: 0.82em;
+}
+
+.is-chord-only .chord-progression {
+	margin-bottom: 0;
+}
+
+.chord-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35em 0.9em;
+}
+
+.chord-token {
+	color: var(--color-accent);
+	font-weight: 700;
+	line-height: 1.15;
+	white-space: nowrap;
+}
+
 .lyric-word {
 	display: inline-block;
 	max-inline-size: 100%;
@@ -432,6 +457,11 @@ a:focus-visible {
 
 .lyrics.chords-hidden .lyric-text {
 	line-height: inherit;
+}
+
+.lyrics.chords-hidden .chord-progression,
+.lyrics.chords-hidden .lyric-part.is-chord-only {
+	display: none;
 }
 
 .site-footer {

@@ -108,6 +108,185 @@ func TestPartRejectsMalformedLinesAndChords(t *testing.T) {
 	}
 }
 
+func TestPartChordLinesRoundTripPreservesBytes(t *testing.T) {
+	var part Part
+	data := `{"label":"Intro","chordLines":[["D"," Aadd4/C# ","N.C.","C/G7"]]}`
+	if err := json.Unmarshal([]byte(data), &part); err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{{"D", " Aadd4/C# ", "N.C.", "C/G7"}}
+	if !reflect.DeepEqual(part.ChordLines, want) || part.Lines != nil || part.HasLyrics() || !part.IsChordOnly() {
+		t.Fatalf("part = %#v", part)
+	}
+	encoded, err := json.Marshal(part)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(encoded), `"chordLines":[["D"," Aadd4/C# ","N.C.","C/G7"]]`) {
+		t.Fatalf("encoded chord lines changed bytes: %s", encoded)
+	}
+	var roundTrip Part
+	if err := json.Unmarshal(encoded, &roundTrip); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(roundTrip.ChordLines, part.ChordLines) || roundTrip.Lines != nil {
+		t.Fatalf("round trip differs: %#v", roundTrip)
+	}
+	if err := json.Unmarshal([]byte(`{"label":"Plain"}`), &roundTrip); err != nil {
+		t.Fatal(err)
+	}
+	if roundTrip.ChordLines != nil || roundTrip.HasLyrics() {
+		t.Fatalf("stale chord lines after decode: %#v", roundTrip)
+	}
+}
+
+func TestPartAcceptsBothLinesAndChordLines(t *testing.T) {
+	var part Part
+	data := `{"label":"Verse","lines":[["one","two"]],"chordLines":[["D","Aadd4/C#"],["Em7","G2","D"]]}`
+	if err := json.Unmarshal([]byte(data), &part); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(part.Lines, []string{"one two"}) || !reflect.DeepEqual(part.ChordLines, [][]string{{"D", "Aadd4/C#"}, {"Em7", "G2", "D"}}) {
+		t.Fatalf("part = %#v", part)
+	}
+	if part.IsChordOnly() || !part.HasLyrics() {
+		t.Fatalf("renderability flags = chordOnly %v, hasLyrics %v", part.IsChordOnly(), part.HasLyrics())
+	}
+	if err := json.Unmarshal([]byte(`{"chordLines":null}`), &part); err != nil {
+		t.Fatal(err)
+	}
+	if part.ChordLines != nil {
+		t.Fatalf("null chordLines = %#v", part.ChordLines)
+	}
+}
+
+func TestPartRejectsMalformedChordLines(t *testing.T) {
+	tests := []struct{ data, want string }{
+		{`{"chordLines":[]}`, "chordLines must not be empty"},
+		{`{"chordLines":{}}`, "chordLines must be an array"},
+		{`{"chordLines":"C"}`, "chordLines must be an array"},
+		{`{"chordLines":[[]]}`, "row 0: row must not be empty"},
+		{`{"chordLines":[null]}`, "row 0: expected an array"},
+		{`{"chordLines":["C"]}`, "row 0: expected an array"},
+		{`{"chordLines":[[null]]}`, "row 0 cell 0: expected string"},
+		{`{"chordLines":[[1]]}`, "row 0: expected an array"},
+		{`{"chordLines":[[""]]}`, "row 0 cell 0: chord must not be blank"},
+		{`{"chordLines":[["  "]]}`, "row 0 cell 0: chord must not be blank"},
+		{`{"chordLines":[["C",[]]]}`, "row 0: expected an array"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			var part Part
+			err := json.Unmarshal([]byte(tt.data), &part)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestChordLinesValidationKeyAndRenderability(t *testing.T) {
+	chordOnly := Song{
+		Title: "Chords only",
+		Key:   "D",
+		Parts: map[string]Part{
+			"intro": {Label: "Intro", ChordLines: [][]string{{"D", "Aadd4/C#", "Em7", "G2", "D"}}},
+		},
+		Order: []string{"intro"},
+	}
+	if err := chordOnly.Validate(); err != nil {
+		t.Fatalf("chord-only part rejected: %v", err)
+	}
+	if !chordOnly.HasChords() || len(chordOnly.KeyOptions("")) != 12 {
+		t.Fatalf("chord-only part was not counted as pitched chords: %+v", chordOnly.KeyOptions(""))
+	}
+
+	missingKey := chordOnly
+	missingKey.Key = ""
+	if err := missingKey.Validate(); err == nil || !strings.Contains(err.Error(), "key is required") {
+		t.Fatalf("missing-key chordLines error = %v", err)
+	}
+
+	blankLyrics := chordOnly
+	blankLyrics.Parts = map[string]Part{
+		"intro": {Label: "Intro", Lines: []string{"   "}, ChordLines: [][]string{{"D", "G"}}},
+	}
+	if err := blankLyrics.Validate(); err != nil {
+		t.Fatalf("chord-only part with blank lines rejected: %v", err)
+	}
+
+	noChord := Song{
+		Title: "No chord",
+		Parts: map[string]Part{
+			"intro": {Label: "Intro", ChordLines: [][]string{{"N.C.", "N.C"}}},
+		},
+		Order: []string{"intro"},
+	}
+	if err := noChord.Validate(); err != nil {
+		t.Fatalf("N.C.-only chordLines rejected without a key: %v", err)
+	}
+	if !noChord.HasChords() || noChord.KeyOptions("") != nil {
+		t.Fatal("N.C. chordLines render/key behavior is wrong")
+	}
+
+	emptyPart := chordOnly
+	emptyPart.Parts = map[string]Part{"intro": {Label: "Intro"}}
+	if err := emptyPart.Validate(); err == nil || !strings.Contains(err.Error(), "nonblank lyrics or chord lines") {
+		t.Fatalf("empty ordered part error = %v", err)
+	}
+}
+
+func TestChordLinesTokenValidationContextAndHiddenParts(t *testing.T) {
+	dir := t.TempDir()
+	writeSong(t, dir, "bad-chord-lines.json", `{"title":"Bad","key":"D","parts":{"v":{"label":"Intro","chordLines":[["D","?"]]}},"order":["v"]}`)
+	_, err := LoadDir(dir)
+	if err == nil {
+		t.Fatal("bad chordLines token accepted")
+	}
+	for _, want := range []string{"bad-chord-lines.json", `part "v"`, "chordLines row 0 cell 1", "unsupported chord"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error = %q, want containing %q", err, want)
+		}
+	}
+
+	visible := Song{
+		Title: "Rendered",
+		Parts: map[string]Part{
+			"visible": {Label: "Verse", Lines: []string{"visible"}},
+			"hidden":  {Label: "Intro", ChordLines: [][]string{{"D", "G"}}},
+		},
+		Order: []string{"visible"},
+	}
+	if err := visible.Validate(); err != nil {
+		t.Fatalf("hidden pitched chordLines incorrectly required a key: %v", err)
+	}
+	if visible.HasChords() || visible.KeyOptions("") != nil {
+		t.Fatal("hidden chordLines were treated as rendered")
+	}
+	visible.Parts["bad"] = Part{Label: "Bad", ChordLines: [][]string{{"?"}}}
+	if err := visible.Validate(); err == nil || !strings.Contains(err.Error(), `part "bad" chordLines row 0 cell 0`) {
+		t.Fatalf("hidden malformed chordLines error = %v", err)
+	}
+}
+
+func TestSongValidateRejectsProgrammaticEmptyChordLineRows(t *testing.T) {
+	item := Song{
+		Title: "Empty",
+		Key:   "C",
+		Parts: map[string]Part{
+			"v": {Label: "Verse", ChordLines: [][]string{{"C"}, {}}},
+		},
+		Order: []string{"v"},
+	}
+	if err := item.Validate(); err == nil || !strings.Contains(err.Error(), `part "v" chordLines row 1: row must not be empty`) {
+		t.Fatalf("empty chord line row error = %v", err)
+	}
+	item.Parts["v"] = Part{Label: "Verse", Lines: []string{"visible"}, ChordLines: [][]string{}}
+	if err := item.Validate(); err == nil || !strings.Contains(err.Error(), `part "v" chordLines must not be empty`) {
+		t.Fatalf("empty chord lines error = %v", err)
+	}
+}
+
 func TestLoadDirAddsFilenameToChordErrors(t *testing.T) {
 	dir := t.TempDir()
 	writeSong(t, dir, "bad-song.json", `{"title":"Title","parts":{"v":{"lines":[["one"]],"chords":[[]]}},"order":["v"]}`)

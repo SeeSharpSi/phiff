@@ -88,6 +88,7 @@ func (s Song) Transpose(target string) (Song, error) {
 
 	// Validate and prepare every chord before allocating the changed song.
 	transposed := make(map[chordLocation]string)
+	transposedLines := make(map[chordLineLocation]string)
 	for partName, part := range s.Parts {
 		for rowIndex, row := range part.Chords {
 			for cellIndex, chord := range row {
@@ -101,20 +102,29 @@ func (s Song) Transpose(target string) (Song, error) {
 				transposed[chordLocation{partName, rowIndex, cellIndex}] = value
 			}
 		}
+		for rowIndex, row := range part.ChordLines {
+			for cellIndex, chord := range row {
+				value, err := transposeChord(chord, shift, letterShift, preferFlats)
+				if err != nil {
+					return Song{}, fmt.Errorf("part %q chordLines row %d chord %d: %w", partName, rowIndex, cellIndex, err)
+				}
+				transposedLines[chordLineLocation{partName, rowIndex, cellIndex}] = value
+			}
+		}
 	}
 
 	result := s
 	result.Parts = make(map[string]Part, len(s.Parts))
 	for name, part := range s.Parts {
-		changed := false
+		changedChords := false
 		for rowIndex, row := range part.Chords {
 			for cellIndex, chord := range row {
 				if chord != nil && transposed[chordLocation{name, rowIndex, cellIndex}] != *chord {
-					changed = true
+					changedChords = true
 				}
 			}
 		}
-		if changed {
+		if changedChords {
 			part.Chords = append([][]*string(nil), part.Chords...)
 			for rowIndex, row := range part.Chords {
 				rowChanged := false
@@ -138,12 +148,46 @@ func (s Song) Transpose(target string) (Song, error) {
 				}
 			}
 		}
+		changedLines := false
+		for rowIndex, row := range part.ChordLines {
+			for cellIndex, chord := range row {
+				if transposedLines[chordLineLocation{name, rowIndex, cellIndex}] != chord {
+					changedLines = true
+				}
+			}
+		}
+		if changedLines {
+			part.ChordLines = append([][]string(nil), part.ChordLines...)
+			for rowIndex, row := range part.ChordLines {
+				rowChanged := false
+				for cellIndex, chord := range row {
+					if transposedLines[chordLineLocation{name, rowIndex, cellIndex}] != chord {
+						rowChanged = true
+						break
+					}
+				}
+				if rowChanged {
+					part.ChordLines[rowIndex] = append([]string(nil), row...)
+					for cellIndex, chord := range part.ChordLines[rowIndex] {
+						value := transposedLines[chordLineLocation{name, rowIndex, cellIndex}]
+						if value != chord {
+							part.ChordLines[rowIndex][cellIndex] = value
+						}
+					}
+				}
+			}
+		}
 		result.Parts[name] = part
 	}
 	return result, nil
 }
 
 type chordLocation struct {
+	part      string
+	row, cell int
+}
+
+type chordLineLocation struct {
 	part      string
 	row, cell int
 }

@@ -40,7 +40,7 @@ Add a `lower-case-hyphenated-slug.json` file to `songs/` and rebuild. Example sc
 }
 ```
 
-`author` and `tags` are optional. Tags are trimmed and deduplicated when loaded, preserving case; tag matching is case-sensitive. Tags feed the home page filter; selecting multiple tags matches songs with any selected tag. `parts` maps arbitrary IDs to displayed labels and line arrays. `order` selects parts and controls display order; repeated IDs repeat a part. Every ordered part must contain at least one nonblank lyric line. Unknown part IDs, empty parts/order, blank ordered lyrics, missing titles, invalid JSON, and non-canonical filenames stop startup with filename context. Song route uses the filename slug, e.g. `amazing-grace.json` is `/amazing-grace`. Only the slug `healthz` is reserved for an application route.
+`author` and `tags` are optional. Tags are trimmed and deduplicated when loaded, preserving case; tag matching is case-sensitive. Tags feed the home page filter; selecting multiple tags matches songs with any selected tag. `parts` maps arbitrary IDs to displayed labels and line arrays. `order` selects parts and controls display order; repeated IDs repeat a part. Every ordered part must contain at least one nonblank lyric line or a nonempty `chordLines` row. Unknown part IDs, empty parts/order, blank ordered lyrics, missing titles, invalid JSON, and non-canonical filenames stop startup with filename context. Song route uses the filename slug, e.g. `amazing-grace.json` is `/amazing-grace`. Only the slug `healthz` is reserved for an application route.
 
 Each part's `lines` may mix plain strings and arrays of words. Word arrays display with words joined by single spaces. A song with transposable chord annotations must include its original top-level `key`, and keys are validated at startup. Optional `chords` is a two-dimensional array aligned by line and, for word-array lines, by word:
 
@@ -61,6 +61,29 @@ Each part's `lines` may mix plain strings and arrays of words. Word arrays displ
 ```
 
 Chord entries are symbols or `null`; null means no chord change at that word. Source symbols are preserved byte-for-byte. `N.C.` and `N.C` markers are preserved in their original spelling and pass through transposition unchanged. Chord roots and terminal slash basses are spelled diatonically from the source and target key letters, including double sharps and double flats; opaque suffixes such as `C/G7` and `C6/9` are preserved. A slash segment is rejected only when it is an unambiguous note token with an invalid root, such as `C/H`. Chords may be omitted or `null`; chordless songs need no `key`. If any transposable chord appears in a part referenced by `order`, `key` is required. Chords in hidden or unordered parts are still validated but do not require a key. When chords are present, row count must equal line count. Plain-string lines accept a `null` chord row or an empty array; word-array lines accept a `null` row or an array with exactly one entry per word. Word-array lines work without chords. Null lines and null words are invalid.
+
+A part may also, or instead, use `chordLines` for displayed chord rows that are not tied to lyric words. Each outer array is one row rendered after the part label; each inner array is an ordered list of chord tokens:
+
+```json
+{
+  "title": "Song title",
+  "key": "D",
+  "parts": {
+    "intro": {
+      "label": "Intro",
+      "chordLines": [["D", "Aadd4/C#", "Em7", "G2", "D"]]
+    },
+    "verse": {
+      "label": "Verse",
+      "lines": ["First line"],
+      "chordLines": [["D", "G", "A"]]
+    }
+  },
+  "order": ["intro", "verse"]
+}
+```
+
+Chord-only parts need no `lines`, and a part with both renders its chord rows above its lyrics. A present `chordLines` must be a nonempty array of nonempty rows containing nonblank string cells; malformed shapes stop startup with row/cell context. Every token is validated at startup with the same chord-symbol validation as word chords, and valid source bytes are preserved. Rendered `chordLines` count as chords for visibility, key requirements, and key options, including `N.C.`-only rows; they transpose once at startup with the same spelling rules as word chords. When chords are hidden, chord rows disappear and chord-only parts are hidden entirely so no empty heading remains.
 
 Songs with transposable chords in their rendered order show a key selector. All transpositions are built once at startup; switching keys updates the displayed lyrics without a request or per-request transposition. Songs with only `N.C.` annotations get the chord-visibility control but no key selector. A key query is ignored for songs without pitched rendered chords; on pitched songs an unknown key returns `400 Bad Request`. The selected key and chord visibility are kept in the URL, so links and reloads restore the same view.
 

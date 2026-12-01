@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"reflect"
+	"regexp"
 	"runtime"
 	"strings"
 	"syscall"
@@ -535,6 +537,67 @@ func TestGracefulShutdown(t *testing.T) {
 	if err == nil {
 		conn.Close()
 		t.Fatal("listener still accepts connections after shutdown")
+	}
+}
+
+func TestChordLinesRenderChordOnlyPartAndAllKeyVariants(t *testing.T) {
+	item := song.Song{
+		Slug:  "chord-lines",
+		Title: "Chord Lines",
+		Key:   "C",
+		Parts: map[string]song.Part{
+			"intro": {Label: "Intro", ChordLines: [][]string{{"C", "G/B", "Am7", "F"}}},
+			"verse": {Label: "Verse", Lines: []string{"A lyric"}},
+		},
+		Order: []string{"intro", "verse"},
+	}
+	handler, err := newApp([]song.Song{item})
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := handler.bySlug["chord-lines"]
+	if len(view.options) != 12 || len(view.variants) != 12 {
+		t.Fatalf("cached variants = options %d, songs %d", len(view.options), len(view.variants))
+	}
+	for _, option := range view.options {
+		variant := view.variants[option.Value]
+		first := variant.Parts["intro"].ChordLines[0][0]
+		if first != option.Value {
+			t.Fatalf("variant %q first chord = %q", option.Value, first)
+		}
+	}
+	if original := view.variants["C"].Parts["intro"].ChordLines[0]; !reflect.DeepEqual(original, []string{"C", "G/B", "Am7", "F"}) {
+		t.Fatalf("original key chord bytes = %#v", original)
+	}
+
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/chord-lines?key=D&chords=on", nil))
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET /chord-lines = %d", res.Code)
+	}
+	body := res.Body.String()
+	for _, want := range []string{
+		`<h2>Intro</h2>`,
+		`<div class="chord-progression">`,
+		`<span class="chord-token">D</span>`,
+		`<span class="chord-token">A/C#</span>`,
+		`<span class="chord-token">Bm7</span>`,
+		`<span class="chord-token">G</span>`,
+		`A lyric`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("rendered page missing %q: %s", want, body)
+		}
+	}
+	if strings.Contains(body, "<p></p>") {
+		t.Fatalf("rendered page contains an empty lyric paragraph: %s", body)
+	}
+	section := regexp.MustCompile(`(?s)<section class="lyric-part is-chord-only">.*?</section>`).FindString(body)
+	if section == "" || !strings.Contains(section, "<h2>Intro</h2>") || strings.Contains(section, "<p") {
+		t.Fatalf("chord-only section = %q", section)
+	}
+	if !strings.Contains(body, `<section class="lyric-part">`) {
+		t.Fatalf("lyric part lost its plain section class: %s", body)
 	}
 }
 

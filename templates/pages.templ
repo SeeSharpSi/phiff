@@ -216,29 +216,42 @@ templ LyricsArticle(item song.Song, key string, selected bool, chordsVisible boo
 	<article class={ "lyrics", templ.KV("is-selected", selected), templ.KV("chords-hidden", !chordsVisible) } data-lyrics-key={ key } aria-label={ item.Title }>
 		for _, partKey := range item.Order {
 			{{ part := item.Parts[partKey] }}
-			<section class="lyric-part">
+			<section class={ "lyric-part", templ.KV("is-chord-only", part.IsChordOnly()) }>
 				<h2>{ part.Label }</h2>
-				<p>
-					for index, line := range part.Lines {
-						if index > 0 {
-							<br />
+				if len(part.ChordLines) > 0 {
+					<div class="chord-progression">
+						for _, row := range part.ChordLines {
+							<div class="chord-row">
+								for _, chord := range row {
+									<span class="chord-token">{ chord }</span>
+								}
+							</div>
 						}
-						if index < len(part.WordLines) && part.WordLines[index] != nil {
-							for wordIndex, word := range part.WordLines[index] {
-								if wordIndex > 0 {
-									{" "}
-								}
-								{{ var chord *string }}
-								if index < len(part.Chords) && wordIndex < len(part.Chords[index]) {
-									{{ chord = part.Chords[index][wordIndex] }}
-								}
-								@LyricWord(word, chord)
+					</div>
+				}
+				if part.HasLyrics() {
+					<p>
+						for index, line := range part.Lines {
+							if index > 0 {
+								<br />
 							}
-						} else {
-							{ line }
+							if index < len(part.WordLines) && part.WordLines[index] != nil {
+								for wordIndex, word := range part.WordLines[index] {
+									if wordIndex > 0 {
+										{" "}
+									}
+									{{ var chord *string }}
+									if index < len(part.Chords) && wordIndex < len(part.Chords[index]) {
+										{{ chord = part.Chords[index][wordIndex] }}
+									}
+									@LyricWord(word, chord)
+								}
+							} else {
+								{ line }
+							}
 						}
-					}
-				</p>
+					</p>
+				}
 			</section>
 		}
 	</article>
