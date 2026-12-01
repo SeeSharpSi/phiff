@@ -13,6 +13,38 @@ templ FullPage(title string, content templ.Component, staticVersion string) {
 			<meta name="viewport" content="width=device-width, initial-scale=1" />
 			<meta name="htmx-config" content="includeIndicatorCSS:false" />
 			<title>{ title } · Songbook</title>
+			<script>
+				(() => {
+					const root = document.documentElement;
+					const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+					const api = (window.__worshipIntro = {
+						ready() {},
+						fail() {},
+					});
+					let timer = 0;
+					let settled = false;
+					const settle = (fallback) => {
+						if (settled) return;
+						settled = true;
+						if (timer) clearTimeout(timer);
+						if (fallback) {
+							for (const slot of document.querySelectorAll(".title-slot.is-rolling")) {
+								slot.classList.remove("is-rolling");
+							}
+						}
+						root.classList.remove("motion-pending");
+					};
+					api.ready = () => settle(false);
+					api.fail = () => settle(true);
+					media.addEventListener("change", (event) => {
+						if (!event.matches) return;
+						settle(false);
+					});
+					if (media.matches) return;
+					root.classList.add("motion-pending");
+					timer = window.setTimeout(() => settle(true), 1500);
+				})();
+			</script>
 			<link rel="stylesheet" href={ "/static/styles.css?v=" + staticVersion } />
 			<link rel="stylesheet" href={ "/static/rolling-numbers/rolling-number.min.css?v=" + staticVersion } />
 		</head>
@@ -41,7 +73,7 @@ templ LyricWord(word string, chord *string) {
 templ SongList(songs []song.Song, tags []string, selectedTags []string) {
 	<main id="content" class="page">
 		<header class="page-header list-header">
-			<h1 class="page-title" aria-label="Songs" data-rolling-title><span class="title-letter" data-letter="S">S</span><span class="title-letter" data-letter="o">o</span><span class="title-letter" data-letter="n">n</span><span class="title-letter" data-letter="g">g</span><span class="title-letter" data-letter="s">s</span></h1>
+			<h1 class="page-title" aria-label="Songs" data-rolling-title><span class="title-slot"><span class="title-sizer" aria-hidden="true">S</span><span class="title-letter" data-letter="S"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">o</span><span class="title-letter" data-letter="o"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">n</span><span class="title-letter" data-letter="n"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">g</span><span class="title-letter" data-letter="g"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">s</span><span class="title-letter" data-letter="s"></span></span></h1>
 			if len(tags) > 0 {
 				<div class="list-toolbar">
 					<form class="tag-filter-form" method="get" action="/" hx-get="/" hx-target="#song-list" hx-select="#song-list" hx-swap="outerHTML" hx-trigger="change" hx-push-url="true" hx-sync="this:replace">

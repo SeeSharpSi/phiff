@@ -3,6 +3,7 @@
 	const FADE_DURATION = 450;
 	const FADE_START_DELAY = 0;
 	const FADE_STAGGER = 50;
+	const FADE_LOAD_LIMIT = 4000;
 	const LETTER_STAGGER = 200;
 	const BOUNCE_SPREAD = 60;
 	const BOUNCE_ACCELERATION = 420;
@@ -11,12 +12,27 @@
 	const BOUNCE_MAX_VELOCITY = 600;
 	const BOUNCE_VIEWPORT_MARGIN = 8;
 	const BOUNCE_REBOUND = 20;
-	const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const ALPHABETS = {
 		lower: " abcdefghijklmnopqrstuvwxyz",
 		upper: " ABCDEFGHIJKLMNOPQRSTUVWXYZ",
 	};
+	const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+	const intro = window.__worshipIntro;
 	const activeControllers = [];
+	const activeBounces = [];
+	let motionEnabled = !motionQuery.matches;
+	let songFadesInitialized = false;
+	let songFadeAnimations = [];
+
+	const settleIntro = () => {
+		if (typeof intro?.ready === "function") intro.ready();
+		document.documentElement.classList.remove("motion-pending");
+	};
+
+	const failIntro = () => {
+		if (typeof intro?.fail === "function") intro.fail();
+		document.documentElement.classList.remove("motion-pending");
+	};
 
 	const remember = (host, controller) => {
 		activeControllers.push({ host, controller });
@@ -28,6 +44,22 @@
 			if (item.host.isConnected) continue;
 			item.controller.destroy();
 			activeControllers.splice(index, 1);
+		}
+		for (let index = activeBounces.length - 1; index >= 0; index--) {
+			const item = activeBounces[index];
+			if (item.title.isConnected) continue;
+			item.destroy();
+			activeBounces.splice(index, 1);
+		}
+	};
+
+	const stopTitleRolls = () => {
+		for (let index = activeControllers.length - 1; index >= 0; index--) {
+			activeControllers[index].controller.destroy();
+			activeControllers.splice(index, 1);
+		}
+		for (const slot of document.querySelectorAll(".title-slot.is-rolling")) {
+			slot.classList.remove("is-rolling");
 		}
 	};
 
@@ -62,16 +94,21 @@
 		});
 	};
 
-	const initTitleBounce = (title, letters) => {
+	const initTitleBounce = (title) => {
+		if (title.dataset.bounceInitialized) return;
+		const slots = [...title.querySelectorAll(".title-slot")];
+		if (!slots.length) return;
+
 		const trigger = document.createElement("button");
 		trigger.type = "button";
 		trigger.className = "title-roll-trigger";
 		trigger.setAttribute("aria-label", title.getAttribute("aria-label") ?? "Songs");
-		trigger.append(...letters);
+		trigger.append(...slots);
 		title.replaceChildren(trigger);
+		title.dataset.bounceInitialized = "true";
 
-		const offsets = letters.map((_, index) =>
-			letters.length === 1 ? 0 : (index / (letters.length - 1)) * 2 - 1,
+		const offsets = slots.map((_, index) =>
+			slots.length === 1 ? 0 : (index / (slots.length - 1)) * 2 - 1,
 		);
 		let spread = 0;
 		let velocity = 0;
@@ -80,10 +117,19 @@
 		let lastTime = 0;
 
 		const clear = () => {
-			for (const letter of letters) {
-				letter.style.removeProperty("translate");
-				letter.style.removeProperty("will-change");
+			for (const slot of slots) {
+				slot.style.removeProperty("translate");
+				slot.style.removeProperty("will-change");
 			}
+		};
+
+		const cancel = () => {
+			if (frame) cancelAnimationFrame(frame);
+			frame = 0;
+			spread = 0;
+			velocity = 0;
+			lastTime = 0;
+			clear();
 		};
 
 		const measureLimit = () => {
@@ -101,8 +147,8 @@
 
 		const step = (time) => {
 			frame = 0;
-			if (!title.isConnected || !trigger.isConnected) {
-				lastTime = 0;
+			if (!motionEnabled || !title.isConnected || !trigger.isConnected) {
+				cancel();
 				return;
 			}
 			const delta = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 1 / 60;
@@ -125,15 +171,15 @@
 				lastTime = 0;
 				return;
 			}
-			letters.forEach((letter, index) => {
-				letter.style.translate = `${(spread * offsets[index]).toFixed(2)}px`;
-				letter.style.willChange = "translate";
+			slots.forEach((slot, index) => {
+				slot.style.translate = `${(spread * offsets[index]).toFixed(2)}px`;
+				slot.style.willChange = "translate";
 			});
 			frame = requestAnimationFrame(step);
 		};
 
 		const tap = () => {
-			if (!trigger.isConnected) return;
+			if (!motionEnabled || !trigger.isConnected) return;
 			limit = measureLimit();
 			velocity = Math.min(
 				BOUNCE_MAX_VELOCITY,
@@ -146,15 +192,39 @@
 		};
 
 		trigger.addEventListener("click", tap);
+		const entry = {
+			title,
+			setEnabled(enabled) {
+				if (enabled) trigger.removeAttribute("aria-disabled");
+				else trigger.setAttribute("aria-disabled", "true");
+				if (!enabled) cancel();
+			},
+			destroy() {
+				cancel();
+				trigger.removeEventListener("click", tap);
+			},
+		};
+		entry.setEnabled(motionEnabled);
+		activeBounces.push(entry);
 	};
 
-	const initTitle = () => {
+	const initTitle = (animateEntrance) => {
 		const title = document.querySelector("[data-rolling-title]");
-		if (!title || title.dataset.rollingInitialized || !window.RollingNumber) return;
+		if (!title || title.dataset.rollingInitialized) return;
+		title.dataset.rollingInitialized = "true";
+		if (motionEnabled) initTitleBounce(title);
+		if (!animateEntrance || !motionEnabled) return;
+
+		if (!window.RollingNumber) {
+			failIntro();
+			return;
+		}
 		const letters = [...title.querySelectorAll("[data-letter]")];
 		if (!letters.length) return;
-		title.dataset.rollingInitialized = "true";
-		initTitleBounce(title, letters);
+		const slots = letters.map(
+			(letter) => letter.closest(".title-slot") ?? letter,
+		);
+		for (const slot of slots) slot.classList.add("is-rolling");
 
 		const items = letters.map((element) => {
 			const target = element.dataset.letter;
@@ -164,57 +234,92 @@
 		});
 		const maxIndex = Math.max(...items.map((item) => item.index), 1);
 
-		const controllers = items.map((item) => ({
-			host: item.element,
-			target: item.target,
-			controller: window.RollingNumber.createRollingText(item.element, {
-				text: " ",
-				charset: item.charset,
-				duration: Math.round((MAX_DURATION * item.index) / maxIndex),
-			}),
-		}));
+		const controllers = [];
+		try {
+			for (const item of items) {
+				const controller = window.RollingNumber.createRollingText(item.element, {
+					text: " ",
+					charset: item.charset,
+					duration: Math.round((MAX_DURATION * item.index) / maxIndex),
+				});
+				controllers.push({
+					host: item.element,
+					target: item.target,
+					controller,
+				});
+			}
+		} catch (error) {
+			for (const item of controllers) item.controller.destroy();
+			for (const slot of slots) slot.classList.remove("is-rolling");
+			failIntro();
+			return;
+		}
 		for (const item of controllers) remember(item.host, item.controller);
 
 		startControllers(controllers);
 	};
 
 	const initSongFades = () => {
+		if (songFadesInitialized) return;
+		songFadesInitialized = true;
 		const animations = [];
 		const entries = [...document.querySelectorAll(".song-list li")];
-		entries.forEach((entry, entryIndex) => {
-			const box = entry.querySelector(".song-link");
-			if (!box) return;
-			const color = getComputedStyle(box).borderTopColor;
-			const animation = box.animate(
-				[
+		try {
+			entries.forEach((entry, entryIndex) => {
+				const box = entry.querySelector(".song-link");
+				if (!box) return;
+				const color = getComputedStyle(box).borderTopColor;
+				const animation = box.animate(
+					[
+						{
+							borderTopColor: "transparent",
+							borderRightColor: "transparent",
+							borderBottomColor: "transparent",
+							borderLeftColor: "transparent",
+						},
+						{
+							borderTopColor: color,
+							borderRightColor: color,
+							borderBottomColor: color,
+							borderLeftColor: color,
+						},
+					],
 					{
-						borderTopColor: "transparent",
-						borderRightColor: "transparent",
-						borderBottomColor: "transparent",
-						borderLeftColor: "transparent",
+						duration: FADE_DURATION,
+						delay: FADE_START_DELAY + entryIndex * FADE_STAGGER,
+						easing: "ease-out",
+						fill: "backwards",
 					},
-					{
-						borderTopColor: color,
-						borderRightColor: color,
-						borderBottomColor: color,
-						borderLeftColor: color,
-					},
-				],
-				{
-					duration: FADE_DURATION,
-					delay: FADE_START_DELAY + entryIndex * FADE_STAGGER,
-					easing: "ease-out",
-					fill: "backwards",
-				},
-			);
-			animation.pause();
-			animations.push(animation);
-		});
+				);
+				animations.push(animation);
+				animation.pause();
+			});
+		} catch (error) {
+			for (const animation of animations) animation.cancel();
+			songFadeAnimations = [];
+			return;
+		}
+		songFadeAnimations = animations;
+		let loadTimer = 0;
 		const play = () => {
-			for (const animation of animations) animation.play();
+			if (loadTimer) clearTimeout(loadTimer);
+			loadTimer = 0;
+			if (!motionEnabled) return;
+			for (const animation of songFadeAnimations) animation.play();
 		};
 		if (document.readyState === "complete") play();
-		else window.addEventListener("load", play, { once: true });
+		else {
+			window.addEventListener("load", play, { once: true });
+			loadTimer = setTimeout(() => {
+				loadTimer = 0;
+				cancelSongFades();
+			}, FADE_LOAD_LIMIT);
+		}
+	};
+
+	const cancelSongFades = () => {
+		for (const animation of songFadeAnimations) animation.cancel();
+		songFadeAnimations = [];
 	};
 
 	const syncChordVisibility = () => {
@@ -261,17 +366,41 @@
 		lyrics.style.setProperty("--lyrics-size", `${next}em`);
 	};
 
-	const init = () => {
+	const init = (animateTitle) => {
 		destroyDisconnected();
 		syncChordVisibility();
 		initKeySelector();
-		if (REDUCED_MOTION) return;
-		initTitle();
+		initTitle(animateTitle);
 	};
 
 	const boot = () => {
-		init();
-		if (!REDUCED_MOTION) initSongFades();
+		const gatePending = document.documentElement.classList.contains("motion-pending");
+		const allowEntrance = motionEnabled && gatePending;
+		try {
+			init(allowEntrance);
+			settleIntro();
+			if (allowEntrance) initSongFades();
+		} catch (error) {
+			stopTitleRolls();
+			cancelSongFades();
+			failIntro();
+		} finally {
+			settleIntro();
+		}
+	};
+
+	const handleMotionChange = (event) => {
+		motionEnabled = !event.matches;
+		if (!motionEnabled) {
+			settleIntro();
+			stopTitleRolls();
+			cancelSongFades();
+			for (const item of activeBounces) item.setEnabled(false);
+			return;
+		}
+		for (const item of activeBounces) item.setEnabled(true);
+		const title = document.querySelector("[data-rolling-title]");
+		if (title) initTitleBounce(title);
 	};
 
 	if (document.readyState === "loading") {
@@ -279,6 +408,7 @@
 	} else {
 		boot();
 	}
+	motionQuery.addEventListener("change", handleMotionChange);
 	document.addEventListener("change", (event) => {
 		if (event.target instanceof HTMLInputElement && event.target.id === "show-chords") {
 			syncChordVisibility();
@@ -290,9 +420,16 @@
 		if (!button) return;
 		adjustLyricsFont(button.dataset.fontAction === "increase" ? 1 : -1);
 	});
-	document.addEventListener("htmx:after:settle", () => {
-		requestAnimationFrame(init);
-	});
+	const refresh = () => {
+		try {
+			init(motionEnabled);
+		} catch (error) {
+			stopTitleRolls();
+			failIntro();
+		}
+	};
+	document.addEventListener("htmx:after:swap", refresh);
+	document.addEventListener("htmx:after:settle", refresh);
 	document.addEventListener(
 		"pointerdown",
 		(event) => {
