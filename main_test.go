@@ -1,10 +1,17 @@
 package main
 
 import (
+	"bytes"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"worship-site/internal/song"
 )
@@ -264,4 +271,298 @@ func TestStaticAssetsAndEscapedContent(t *testing.T) {
 	}
 }
 
+func TestFilteredTagContext(t *testing.T) {
+	handler := testApp(t)
+	get := func(path string) string {
+		t.Helper()
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, path, nil))
+		if res.Code != http.StatusOK {
+			t.Fatalf("GET %s = %d", path, res.Code)
+		}
+		return res.Body.String()
+	}
+
+	filteredList := get("/?tag=test")
+	if !strings.Contains(filteredList, `class="song-link" href="/chord-test?tag=test"`) {
+		t.Fatalf("filtered song link lost tag context: %s", filteredList)
+	}
+	if !strings.Contains(filteredList, `hx-trigger="change, submit"`) || !strings.Contains(filteredList, `data-native-submit`) {
+		t.Fatalf("filter form lacks native submit fallback: %s", filteredList)
+	}
+
+	filteredSong := get("/chord-test?tag=test&key=D&chords=on")
+	for _, want := range []string{
+		`class="home-link" href="/?tag=test"`,
+		`name="tag" value="test"`,
+		`name="chords" value="on" checked`,
+		`data-native-submit`,
+	} {
+		if !strings.Contains(filteredSong, want) {
+			t.Fatalf("filtered song missing %q: %s", want, filteredSong)
+		}
+	}
+
+	directSong := get("/chord-test")
+	if !strings.Contains(directSong, `class="home-link" href="/"`) || strings.Contains(directSong, `name="tag" value=`) {
+		t.Fatalf("direct song did not keep a clean context: %s", directSong)
+	}
+
+	unknownSong := get("/chord-test?tag=missing")
+	if !strings.Contains(unknownSong, `class="home-link" href="/"`) || strings.Contains(unknownSong, `value="missing"`) {
+		t.Fatalf("unknown tag was propagated: %s", unknownSong)
+	}
+
+	duplicateSong := get("/chord-test?tag=test&tag=test")
+	if strings.Count(duplicateSong, `name="tag" value="test"`) != 1 {
+		t.Fatalf("duplicate tag was not deduplicated: %s", duplicateSong)
+	}
+
+	cleanList := get("/")
+	if !strings.Contains(cleanList, `class="song-link" href="/chord-test"`) || strings.Contains(cleanList, `href="/chord-test?tag=`) {
+		t.Fatalf("unfiltered list did not keep clean links: %s", cleanList)
+	}
+
+	multiList := get("/?tag=test&tag=grace")
+	if !strings.Contains(multiList, `class="song-link" href="/amazing-grace?tag=test&amp;tag=grace"`) {
+		t.Fatalf("multi-tag song link lost context: %s", multiList)
+	}
+	multiSong := get("/amazing-grace?tag=test&tag=grace")
+	for _, want := range []string{
+		`class="home-link" href="/?tag=test&amp;tag=grace"`,
+		`name="tag" value="test"`,
+		`name="tag" value="grace"`,
+	} {
+		if !strings.Contains(multiSong, want) {
+			t.Fatalf("multi-tag song missing %q: %s", want, multiSong)
+		}
+	}
+}
+
+func TestCacheHeaders(t *testing.T) {
+	handler := testApp(t)
+	tests := []struct{ path, want string }{
+		{"/static/styles.css?v=" + staticVersion, "public, max-age=31536000, immutable"},
+		{"/static/styles.css?v=wrong", "no-store"},
+		{"/static/styles.css?v=" + staticVersion + "&v=" + staticVersion, "no-store"},
+		{"/static/styles.css?v=" + staticVersion + "&extra=1", "no-store"},
+		{"/static/styles.css", "no-store"},
+		{"/", "no-cache"},
+		{"/amazing-grace", "no-cache"},
+		{"/missing", "no-cache"},
+	}
+	for _, tt := range tests {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, tt.path, nil))
+		if got := res.Header().Get("Cache-Control"); got != tt.want {
+			t.Errorf("GET %s Cache-Control = %q, want %q", tt.path, got, tt.want)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/static/styles.css?v="+staticVersion, nil)
+	req.URL.RawQuery += "&bad=%zz"
+	malformedRes := httptest.NewRecorder()
+	handler.ServeHTTP(malformedRes, req)
+	if malformedRes.Code != http.StatusOK || malformedRes.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("malformed raw query = %d, Cache-Control %q", malformedRes.Code, malformedRes.Header().Get("Cache-Control"))
+	}
+
+	for _, path := range []string{
+		"/static/missing.css?v=" + staticVersion,
+		"/static/rolling-numbers/",
+		"/static/rolling-numbers",
+	} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, path, nil))
+		if res.Code != http.StatusNotFound || res.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("GET %s = %d, Cache-Control %q", path, res.Code, res.Header().Get("Cache-Control"))
+		}
+	}
+
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/", nil))
+	if res.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("POST / Cache-Control = %q", res.Header().Get("Cache-Control"))
+	}
+}
+
+func TestNoChordSongRendersWithoutKeySelector(t *testing.T) {
+	nc := "N.C."
+	item := song.Song{
+		Slug:  "nc-song",
+		Title: "No chord",
+		Parts: map[string]song.Part{
+			"verse": {
+				Label:     "Verse",
+				Lines:     []string{"Wait", "then", "sing"},
+				WordLines: [][]string{{"Wait", "then", "sing"}},
+				Chords:    [][]*string{{&nc, nil, &nc}},
+			},
+		},
+		Order: []string{"verse"},
+	}
+	handler, err := newApp([]song.Song{item})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/nc-song", nil))
+	body := res.Body.String()
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET /nc-song = %d", res.Code)
+	}
+	for _, want := range []string{`<span class="lyric-chord">N.C.</span>`, `id="show-chords"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("N.C. page missing %q: %s", want, body)
+		}
+	}
+	if strings.Contains(body, `id="song-key"`) {
+		t.Fatalf("N.C.-only song rendered a key selector: %s", body)
+	}
+
+	res = httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/nc-song?chords=on", nil))
+	if strings.Contains(res.Body.String(), "chords-hidden") {
+		t.Fatalf("N.C. chords remained hidden with chords=on: %s", res.Body.String())
+	}
+	res = httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/nc-song?key=H", nil))
+	if res.Code != http.StatusOK {
+		t.Fatalf("unpitched song rejected a key query: %d %q", res.Code, res.Body.String())
+	}
+}
+
+func TestTagQueryPreservesCase(t *testing.T) {
+	handler := testApp(t)
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/?tag=grace", nil))
+	body := res.Body.String()
+	if res.Code != http.StatusOK || !strings.Contains(body, `value="grace" checked`) {
+		t.Fatalf("tag selection missing: %d %q", res.Code, body)
+	}
+	if strings.Contains(body, "Chord Test") || !strings.Contains(body, "Amazing Grace") {
+		t.Fatalf("tag filter did not match: %s", body)
+	}
+	res = httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/?tag=GRACE", nil))
+	if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "No songs match those tags.") {
+		t.Fatalf("case-preserving tag filter unexpectedly matched: %s", res.Body.String())
+	}
+	res = httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/chord-test?tag=test", nil))
+	body = res.Body.String()
+	if !strings.Contains(body, `class="home-link" href="/?tag=test"`) || !strings.Contains(body, `name="tag" value="test"`) {
+		t.Fatalf("song tag context was not preserved: %s", body)
+	}
+	res = httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/chord-test?tag=%20grace%20", nil))
+	body = res.Body.String()
+	if !strings.Contains(body, `class="home-link" href="/?tag=grace"`) || !strings.Contains(body, `name="tag" value="grace"`) {
+		t.Fatalf("padded tag context was not normalized before rendering: %s", body)
+	}
+}
+
+func TestGracefulShutdownHelper(t *testing.T) {
+	if os.Getenv("WORSHIP_SHUTDOWN_HELPER") != "1" {
+		t.Skip("subprocess helper")
+	}
+	if err := run(os.Getenv("WORSHIP_SHUTDOWN_ADDR")); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+}
+
+func TestGracefulShutdown(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("SIGTERM smoke test requires a Unix-like host")
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := listener.Addr().String()
+	listener.Close()
+
+	var output bytes.Buffer
+	cmd := exec.Command(os.Args[0], "-test.run=^TestGracefulShutdownHelper$")
+	cmd.Env = append(os.Environ(), "WORSHIP_SHUTDOWN_HELPER=1", "WORSHIP_SHUTDOWN_ADDR="+addr)
+	cmd.Stdout = &output
+	cmd.Stderr = &output
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	finished := false
+	t.Cleanup(func() {
+		if !finished {
+			_ = cmd.Process.Kill()
+		}
+	})
+
+	client := &http.Client{Timeout: 300 * time.Millisecond}
+	baseURL := "http://" + addr
+	ready := false
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		res, err := client.Get(baseURL + "/healthz")
+		if err == nil {
+			res.Body.Close()
+			if res.StatusCode == http.StatusOK {
+				ready = true
+				break
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !ready {
+		t.Fatalf("helper did not become healthy: %s", output.String())
+	}
+
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	wait := make(chan error, 1)
+	go func() { wait <- cmd.Wait() }()
+	select {
+	case err := <-wait:
+		finished = true
+		if err != nil {
+			t.Fatalf("helper exit after SIGTERM: %v\n%s", err, output.String())
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatalf("helper did not exit after SIGTERM: %s", output.String())
+	}
+
+	conn, err := net.DialTimeout("tcp", addr, 300*time.Millisecond)
+	if err == nil {
+		conn.Close()
+		t.Fatal("listener still accepts connections after shutdown")
+	}
+}
+
 func ptr(value string) *string { return &value }
+
+func TestKeyVariantsBuiltAtStartupAndFlagsIsolated(t *testing.T) {
+	handler := testApp(t)
+	view := handler.bySlug["amazing-grace"]
+	if len(view.options) != 12 || len(view.variants) != 12 {
+		t.Fatalf("cached variants = options %d, songs %d", len(view.options), len(view.variants))
+	}
+	original := ""
+	for _, option := range view.options {
+		if option.Selected {
+			original = option.Value
+		}
+	}
+	if original != "G" {
+		t.Fatalf("original cached key = %q", original)
+	}
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/amazing-grace?key=C", nil))
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET key=C = %d", res.Code)
+	}
+	for _, option := range handler.bySlug["amazing-grace"].options {
+		if option.Selected && option.Value != "G" {
+			t.Fatalf("request mutated cached selected flags: %+v", option)
+		}
+	}
+}

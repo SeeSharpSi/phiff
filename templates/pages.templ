@@ -1,9 +1,49 @@
 package templates
 
 import (
+	"net/url"
 	"slices"
 	"worship-site/internal/song"
 )
+
+// KnownTags keeps only tags known to the catalog, preserving request order and
+// removing duplicates. It never trusts caller-supplied values.
+func KnownTags(allTags, selectedTags []string) []string {
+	selectedTags = song.NormalizeTags(selectedTags)
+	if len(selectedTags) == 0 {
+		return nil
+	}
+	allowed := make(map[string]struct{}, len(allTags))
+	for _, tag := range allTags {
+		allowed[tag] = struct{}{}
+	}
+	seen := make(map[string]struct{}, len(selectedTags))
+	known := make([]string, 0, len(selectedTags))
+	for _, tag := range selectedTags {
+		if _, ok := allowed[tag]; !ok {
+			continue
+		}
+		if _, ok := seen[tag]; ok {
+			continue
+		}
+		seen[tag] = struct{}{}
+		known = append(known, tag)
+	}
+	return known
+}
+
+// TagQuery builds a cleaned tag query string. It returns "" for no tags so
+// unfiltered URLs stay exactly "/".
+func TagQuery(tags []string) string {
+	if len(tags) == 0 {
+		return ""
+	}
+	values := url.Values{}
+	for _, tag := range tags {
+		values.Add("tag", tag)
+	}
+	return "?" + values.Encode()
+}
 
 templ FullPage(title string, content templ.Component, staticVersion string) {
 	<!doctype html>
@@ -47,12 +87,12 @@ templ FullPage(title string, content templ.Component, staticVersion string) {
 			</script>
 			<link rel="stylesheet" href={ "/static/styles.css?v=" + staticVersion } />
 			<link rel="stylesheet" href={ "/static/rolling-numbers/rolling-number.min.css?v=" + staticVersion } />
+			<script defer src={ "/static/htmx.min.js?v=" + staticVersion }></script>
+			<script defer src={ "/static/rolling-numbers/rolling-number.min.js?v=" + staticVersion }></script>
+			<script defer src={ "/static/title-roll.js?v=" + staticVersion }></script>
 		</head>
 		<body>
 			@content
-			<script src={ "/static/htmx.min.js?v=" + staticVersion }></script>
-			<script src={ "/static/rolling-numbers/rolling-number.min.js?v=" + staticVersion }></script>
-			<script src={ "/static/title-roll.js?v=" + staticVersion }></script>
 		</body>
 	</html>
 }
@@ -71,12 +111,13 @@ templ LyricWord(word string, chord *string) {
 }
 
 templ SongList(songs []song.Song, tags []string, selectedTags []string) {
+	{{ linkQuery := TagQuery(KnownTags(tags, selectedTags)) }}
 	<main id="content" class="page">
 		<header class="page-header list-header">
-			<h1 class="page-title" aria-label="Songs" data-rolling-title><span class="title-slot"><span class="title-sizer" aria-hidden="true">S</span><span class="title-letter" data-letter="S"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">o</span><span class="title-letter" data-letter="o"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">n</span><span class="title-letter" data-letter="n"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">g</span><span class="title-letter" data-letter="g"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">s</span><span class="title-letter" data-letter="s"></span></span></h1>
+			<h1 class="page-title" aria-label="Songs" data-rolling-title tabindex="-1" data-page-heading><span class="title-slot"><span class="title-sizer" aria-hidden="true">S</span><span class="title-letter" data-letter="S"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">o</span><span class="title-letter" data-letter="o"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">n</span><span class="title-letter" data-letter="n"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">g</span><span class="title-letter" data-letter="g"></span></span><span class="title-slot"><span class="title-sizer" aria-hidden="true">s</span><span class="title-letter" data-letter="s"></span></span></h1>
 			if len(tags) > 0 {
 				<div class="list-toolbar">
-					<form class="tag-filter-form" method="get" action="/" hx-get="/" hx-target="#song-list" hx-select="#song-list" hx-swap="outerHTML" hx-trigger="change" hx-push-url="true" hx-sync="this:replace">
+					<form class="tag-filter-form" method="get" action="/" hx-get="/" hx-target="#song-list" hx-select="#song-list" hx-swap="outerHTML" hx-trigger="change, submit" hx-push-url="true" hx-sync="body:replace">
 						<details class="tag-filter">
 							<summary>Tags</summary>
 							<fieldset class="tag-options">
@@ -92,6 +133,7 @@ templ SongList(songs []song.Song, tags []string, selectedTags []string) {
 									</label>
 								}
 							</fieldset>
+							<button class="filter-submit" type="submit" data-native-submit>Apply tags</button>
 						</details>
 					</form>
 				</div>
@@ -104,7 +146,7 @@ templ SongList(songs []song.Song, tags []string, selectedTags []string) {
 				<ul class="song-list">
 					for _, item := range songs {
 						<li>
-							<a class="song-link" href={ "/" + item.Slug } hx-get={ "/" + item.Slug } hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">
+							<a class="song-link" href={ "/" + item.Slug + linkQuery } hx-get={ "/" + item.Slug + linkQuery } hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true" hx-sync="body:replace">
 								<span>{ item.Title }</span>
 								<span class="song-link-arrow" aria-hidden="true"></span>
 							</a>
@@ -117,10 +159,11 @@ templ SongList(songs []song.Song, tags []string, selectedTags []string) {
 	</main>
 }
 
-templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool, variants []LyricsVariant) {
+templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool, variants []LyricsVariant, selectedTags []string) {
+	{{ homeURL := "/" + TagQuery(selectedTags) }}
 	<main id="content" class="page song-page">
 		<header class="page-header song-header">
-			<h1>{ item.Title }</h1>
+			<h1 tabindex="-1" data-page-heading>{ item.Title }</h1>
 			if item.Author != "" {
 				<p class="song-author">{ item.Author }</p>
 			}
@@ -132,31 +175,37 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption, chordsVisible bool, 
 		</div>
 		<footer class="site-footer song-footer">
 			<div class="song-footer-left">
-				<a class="home-link" href="/" hx-get="/" hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true">Home</a>
-				<div class="font-controls" role="group" aria-label="Lyrics font size">
+				<a class="home-link" href={ homeURL } hx-get={ homeURL } hx-target="#content" hx-swap="outerHTML show:top" hx-push-url="true" hx-sync="body:replace">Home</a>
+				<div class="font-controls" role="group" aria-label="Lyrics font size" data-font-controls hidden>
 					<button class="font-button" type="button" data-font-action="decrease" aria-label="Decrease lyric font size" aria-controls="song-lyrics"><span class="font-icon" aria-hidden="true"></span></button>
 					<button class="font-button" type="button" data-font-action="increase" aria-label="Increase lyric font size" aria-controls="song-lyrics"><span class="font-icon" aria-hidden="true"></span></button>
 				</div>
 			</div>
-			if len(keyOptions) > 0 {
+			if item.HasChords() {
 				<div class="key-selector">
-					<label class="chord-toggle">
-						if chordsVisible {
-							<input id="show-chords" type="checkbox" name="chords" value="on" checked aria-label="Show chords" />
-						} else {
-							<input id="show-chords" type="checkbox" name="chords" value="on" aria-label="Show chords" />
-						}
-					</label>
 					<form class="key-form" method="get" action={ "/" + item.Slug }>
-						<select id="song-key" name="key" aria-label="Key">
-							for _, option := range keyOptions {
-								if option.Selected {
-									<option value={ option.Value } selected>{ option.Label }</option>
-								} else {
-									<option value={ option.Value }>{ option.Label }</option>
-								}
+						for _, tag := range selectedTags {
+							<input type="hidden" name="tag" value={ tag } />
+						}
+						<label class="chord-toggle">
+							if chordsVisible {
+								<input id="show-chords" type="checkbox" name="chords" value="on" checked aria-label="Show chords" />
+							} else {
+								<input id="show-chords" type="checkbox" name="chords" value="on" aria-label="Show chords" />
 							}
-						</select>
+						</label>
+						if len(keyOptions) > 0 {
+							<select id="song-key" name="key" aria-label="Key">
+								for _, option := range keyOptions {
+									if option.Selected {
+										<option value={ option.Value } selected>{ option.Label }</option>
+									} else {
+										<option value={ option.Value }>{ option.Label }</option>
+									}
+								}
+							</select>
+						}
+						<button class="key-submit" type="submit" data-native-submit>Update</button>
 					</form>
 				</div>
 			}

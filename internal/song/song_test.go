@@ -95,7 +95,6 @@ func TestPartRejectsMalformedLinesAndChords(t *testing.T) {
 		{`{"lines":[["a"]],"chords":[]}`, "row count"},
 		{`{"lines":["plain"],"chords":[["C"]]}`, "plain string line"},
 		{`{"lines":[["a"]],"chords":[[1]]}`, "chords line 0"},
-		{`{"lines":[["a"]],"chords":[[" "]]}`, "must not be blank"},
 		{`{"lines":[["a","b"]],"chords":[["C"]]}`, "got 1 entries"},
 	}
 	for _, tt := range tests {
@@ -183,5 +182,187 @@ func writeSong(t *testing.T, dir, name, data string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPartPreservesChordsAndDefersNotationValidation(t *testing.T) {
+	var part Part
+	data := `{"lines":[["a","b","c","d","e","f"]],"chords":[[" C ", "N.C", "n.c.", "?", " ", "C/G7"]]}`
+	if err := json.Unmarshal([]byte(data), &part); err != nil {
+		t.Fatalf("part decoder rejected notation: %v", err)
+	}
+	want := []string{" C ", "N.C", "n.c.", "?", " ", "C/G7"}
+	for i, value := range want {
+		if got := *part.Chords[0][i]; got != value {
+			t.Fatalf("chord %d = %q, want %q", i, got, value)
+		}
+	}
+
+	item := Song{
+		Title: "Notation",
+		Key:   "C",
+		Parts: map[string]Part{"v": part},
+		Order: []string{"v"},
+	}
+	err := item.Validate()
+	if err == nil || !strings.Contains(err.Error(), `part "v" line 0 cell 3`) || !strings.Contains(err.Error(), "unsupported chord") {
+		t.Fatalf("Song.Validate error = %v", err)
+	}
+}
+
+func TestValidateChordNotation(t *testing.T) {
+	for _, chord := range []string{"?", "H7", "C/H", "C/", " "} {
+		if err := validateChord(chord); err == nil {
+			t.Fatalf("accepted malformed chord %q", chord)
+		}
+	}
+	for _, chord := range []string{"C", "N.C", "n.c.", "C/G", "C/G7", "C6/9", "C/foo", "C/H7", " C ", "C♭m/F♯"} {
+		if err := validateChord(chord); err != nil {
+			t.Fatalf("rejected valid chord %q: %v", chord, err)
+		}
+	}
+}
+
+func TestSongValidateKeysAndNoChord(t *testing.T) {
+	nc := "N.C."
+	valid := Song{
+		Title: "No chord",
+		Parts: map[string]Part{
+			"v": {Label: "Verse", Lines: []string{"a"}, WordLines: [][]string{{"a"}}, Chords: [][]*string{{&nc}}},
+		},
+		Order: []string{"v"},
+	}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("N.C.-only song rejected: %v", err)
+	}
+	if !valid.HasChords() {
+		t.Fatal("N.C. annotation was not reported as a chord")
+	}
+	if valid.KeyOptions("") != nil {
+		t.Fatal("N.C.-only song offered key options")
+	}
+	if got, err := valid.Transpose("C"); err != nil || !reflect.DeepEqual(got, valid) {
+		t.Fatalf("N.C.-only song should ignore the key: %v", err)
+	}
+
+	withNamed := valid
+	named := "C"
+	withNamed.Parts = map[string]Part{
+		"v": {Label: "Verse", Lines: []string{"a"}, WordLines: [][]string{{"a"}}, Chords: [][]*string{{&named}}},
+	}
+	if err := withNamed.Validate(); err == nil || !strings.Contains(err.Error(), "key is required") {
+		t.Fatalf("named chord without key error = %v", err)
+	}
+
+	badKey := valid
+	badKey.Key = "H"
+	if err := badKey.Validate(); err == nil || !strings.Contains(err.Error(), "invalid key") {
+		t.Fatalf("invalid key error = %v", err)
+	}
+
+	withKey := valid
+	withKey.Key = "C"
+	if err := withKey.Validate(); err != nil {
+		t.Fatalf("N.C.-only song with a key was rejected: %v", err)
+	}
+	if withKey.KeyOptions("") != nil {
+		t.Fatal("N.C.-only song with a key offered transpositions")
+	}
+}
+
+func TestLoadDirNormalizesTagsAndValidatesData(t *testing.T) {
+	dir := t.TempDir()
+	writeSong(t, dir, "tagged.json", `{"title":"Tagged","tags":[" Grace ","grace","TEST"],"parts":{"v":{"lines":["a"]}},"order":["v"]}`)
+	songs, err := LoadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := songs[0].Tags; !reflect.DeepEqual(got, []string{"Grace", "grace", "TEST"}) {
+		t.Fatalf("tags = %v", got)
+	}
+
+	for _, tt := range []struct{ name, data, want string }{
+		{"bad-chord.json", `{"title":"Bad","key":"C","parts":{"v":{"lines":[["a"]],"chords":[["?"]]}},"order":["v"]}`, "unsupported chord"},
+		{"bad-bass.json", `{"title":"Bad","key":"C","parts":{"v":{"lines":[["a"]],"chords":[["C/H"]]}},"order":["v"]}`, "invalid bass note"},
+		{"bad-key.json", `{"title":"Bad","key":"H","parts":{"v":{"lines":["a"]}},"order":["v"]}`, "invalid key"},
+		{"healthz.json", `{"title":"Reserved","parts":{"v":{"lines":["a"]}},"order":["v"]}`, "reserved"},
+		{"blank-tag.json", `{"title":"Tagged","tags":[" "],"parts":{"v":{"lines":["a"]}},"order":["v"]}`, "tag must not be blank"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeSong(t, dir, tt.name, tt.data)
+			if _, err := LoadDir(dir); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want containing %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestRenderedOrderControlsLyricsAndPitch(t *testing.T) {
+	pitched := "C"
+	blankPart := Part{}
+	hidden := Part{Lines: []string{"hidden"}, Chords: [][]*string{{&pitched}}}
+	item := Song{
+		Title: "Rendered",
+		Parts: map[string]Part{"blank": blankPart, "hidden": hidden},
+		Order: []string{"blank"},
+	}
+	if err := item.Validate(); err == nil || !strings.Contains(err.Error(), "nonblank lyrics") {
+		t.Fatalf("blank ordered part error = %v", err)
+	}
+
+	item.Parts["blank"] = Part{Lines: []string{"visible"}}
+	item.Order = []string{"blank"}
+	if err := item.Validate(); err != nil {
+		t.Fatalf("hidden pitched part incorrectly required a key: %v", err)
+	}
+	if item.HasChords() {
+		t.Fatal("hidden chord annotation was treated as rendered")
+	}
+	if item.KeyOptions("") != nil {
+		t.Fatal("hidden pitched chord offered key options")
+	}
+
+	item.Parts["blank"] = Part{Lines: []string{"visible"}, Chords: [][]*string{{&pitched}}}
+	if err := item.Validate(); err == nil || !strings.Contains(err.Error(), "key is required") {
+		t.Fatalf("visible pitched chord without key error = %v", err)
+	}
+
+	nc := "N.C"
+	item.Parts["blank"] = Part{Lines: []string{"visible"}, Chords: [][]*string{{&nc}}}
+	if err := item.Validate(); err != nil {
+		t.Fatalf("N.C.-only ordered part rejected: %v", err)
+	}
+	if !item.HasChords() || item.KeyOptions("") != nil {
+		t.Fatal("N.C. rendered detection is wrong")
+	}
+
+	bad := "?"
+	item.Parts["hidden"] = Part{Lines: []string{"hidden"}, Chords: [][]*string{{&bad}}}
+	if err := item.Validate(); err == nil || !strings.Contains(err.Error(), "unsupported chord") {
+		t.Fatalf("hidden malformed annotation error = %v", err)
+	}
+}
+
+func TestStaticSlugIsNotReserved(t *testing.T) {
+	dir := t.TempDir()
+	writeSong(t, dir, "static.json", `{"title":"Static","parts":{"v":{"lines":["a"]}},"order":["v"]}`)
+	songs, err := LoadDir(dir)
+	if err != nil || len(songs) != 1 || songs[0].Slug != "static" {
+		t.Fatalf("static slug = %v, err %v", songs, err)
+	}
+}
+
+func TestLoadDirChordErrorContext(t *testing.T) {
+	dir := t.TempDir()
+	writeSong(t, dir, "bad-song.json", `{"title":"Bad","key":"C","parts":{"v":{"lines":[["a"]],"chords":[["?"]]}},"order":["v"]}`)
+	_, err := LoadDir(dir)
+	if err == nil {
+		t.Fatal("bad chord accepted")
+	}
+	for _, want := range []string{"bad-song.json", `part "v"`, "line 0", "cell 0", "unsupported chord"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error = %q, want containing %q", err, want)
+		}
 	}
 }

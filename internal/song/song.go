@@ -93,11 +93,6 @@ func (p *Part) UnmarshalJSON(data []byte) error {
 		if decoded.WordLines[i] != nil && len(cells) != len(decoded.WordLines[i]) {
 			return fmt.Errorf("chords line %d: got %d entries for %d words", i, len(cells), len(decoded.WordLines[i]))
 		}
-		for j, cell := range cells {
-			if cell != nil && strings.TrimSpace(*cell) == "" {
-				return fmt.Errorf("chords line %d cell %d: chord must not be blank", i, j)
-			}
-		}
 		decoded.Chords[i] = cells
 	}
 	*p = decoded
@@ -136,6 +131,10 @@ type Song struct {
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
+var reservedSlugs = map[string]struct{}{
+	"healthz": {},
+}
+
 func LoadDir(dir string) ([]Song, error) {
 	return LoadFS(os.DirFS(dir), ".")
 }
@@ -156,6 +155,9 @@ func LoadFS(fsys fs.FS, dir string) ([]Song, error) {
 		if !slugPattern.MatchString(slug) {
 			return nil, fmt.Errorf("%s: filename must use a canonical lower-case ASCII hyphenated slug", filename)
 		}
+		if _, reserved := reservedSlugs[slug]; reserved {
+			return nil, fmt.Errorf("%s: slug %q is reserved for routing", filename, slug)
+		}
 		data, err := fs.ReadFile(fsys, filename)
 		if err != nil {
 			return nil, fmt.Errorf("%s: read: %w", filename, err)
@@ -168,6 +170,8 @@ func LoadFS(fsys fs.FS, dir string) ([]Song, error) {
 		if err := item.Validate(); err != nil {
 			return nil, fmt.Errorf("%s: %w", filename, err)
 		}
+		item.Key = strings.TrimSpace(item.Key)
+		item.Tags = NormalizeTags(item.Tags)
 		songs = append(songs, item)
 	}
 	sort.Slice(songs, func(i, j int) bool { return songs[i].Slug < songs[j].Slug })
@@ -178,29 +182,52 @@ func (s Song) Validate() error {
 	if strings.TrimSpace(s.Title) == "" {
 		return fmt.Errorf("title is required")
 	}
+	if key := strings.TrimSpace(s.Key); key != "" {
+		if _, _, _, ok := parseKey(key); !ok {
+			return fmt.Errorf("invalid key %q", s.Key)
+		}
+	}
+	for _, tag := range s.Tags {
+		if NormalizeTag(tag) == "" {
+			return fmt.Errorf("tag must not be blank")
+		}
+	}
 	if len(s.Parts) == 0 {
 		return fmt.Errorf("parts must not be empty")
 	}
 	if len(s.Order) == 0 {
 		return fmt.Errorf("order must not be empty")
 	}
-	hasChord := false
-	for _, part := range s.Parts {
-		for _, row := range part.Chords {
-			for _, chord := range row {
-				if chord != nil {
-					hasChord = true
+	for _, key := range s.Order {
+		part, ok := s.Parts[key]
+		if !ok {
+			return fmt.Errorf("order references undefined part %q", key)
+		}
+		nonblank := false
+		for _, line := range part.Lines {
+			if strings.TrimSpace(line) != "" {
+				nonblank = true
+				break
+			}
+		}
+		if !nonblank {
+			return fmt.Errorf("ordered part %q must contain nonblank lyrics", key)
+		}
+	}
+	for partKey, part := range s.Parts {
+		for lineIndex, row := range part.Chords {
+			for cellIndex, chord := range row {
+				if chord == nil {
+					continue
+				}
+				if err := validateChord(*chord); err != nil {
+					return fmt.Errorf("part %q line %d cell %d: %w", partKey, lineIndex, cellIndex, err)
 				}
 			}
 		}
 	}
-	if hasChord && strings.TrimSpace(s.Key) == "" {
+	if s.hasPitchedChords() && strings.TrimSpace(s.Key) == "" {
 		return fmt.Errorf("key is required when chords are provided")
-	}
-	for _, key := range s.Order {
-		if _, ok := s.Parts[key]; !ok {
-			return fmt.Errorf("order references undefined part %q", key)
-		}
 	}
 	return nil
 }

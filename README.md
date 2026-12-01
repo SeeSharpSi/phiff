@@ -21,7 +21,7 @@ Open <http://localhost:8080>. Set `-addr` to change the listen address:
 go run . -addr 127.0.0.1:9000
 ```
 
-Songs are parsed and validated at startup from the embedded `songs/` directory. Rebuild after editing a song. `GET /healthz` returns `ok` for deployment health checks.
+Songs are parsed and validated at startup from the embedded `songs/` directory. Invalid JSON, invalid keys, malformed chord symbols, blank tags, and broken references stop startup with filename context. Rebuild after editing a song. `GET /healthz` returns `ok` for deployment health checks. `SIGINT` and `SIGTERM` drain in-flight requests and stop the listener gracefully.
 
 ## Add a song
 
@@ -40,9 +40,9 @@ Add a `lower-case-hyphenated-slug.json` file to `songs/` and rebuild. Example sc
 }
 ```
 
-`author` and `tags` are optional. Tags feed the home page filter; selecting multiple tags matches songs with any selected tag. `parts` maps arbitrary IDs to displayed labels and line arrays. `order` selects parts and controls display order; repeated IDs repeat a part. Unknown part IDs, empty parts/order, missing titles, invalid JSON, and noncanonical filenames stop startup with filename context. Song route uses filename slug, e.g. `amazing-grace.json` is `/amazing-grace`.
+`author` and `tags` are optional. Tags are trimmed and deduplicated when loaded, preserving case; tag matching is case-sensitive. Tags feed the home page filter; selecting multiple tags matches songs with any selected tag. `parts` maps arbitrary IDs to displayed labels and line arrays. `order` selects parts and controls display order; repeated IDs repeat a part. Every ordered part must contain at least one nonblank lyric line. Unknown part IDs, empty parts/order, blank ordered lyrics, missing titles, invalid JSON, and non-canonical filenames stop startup with filename context. Song route uses the filename slug, e.g. `amazing-grace.json` is `/amazing-grace`. Only the slug `healthz` is reserved for an application route.
 
-Each part's `lines` may mix plain strings and arrays of words. Word arrays display with words joined by single spaces. A song with chord annotations must include its original top-level `key`. Optional `chords` is a two-dimensional array aligned by line and, for word-array lines, by word:
+Each part's `lines` may mix plain strings and arrays of words. Word arrays display with words joined by single spaces. A song with transposable chord annotations must include its original top-level `key`, and keys are validated at startup. Optional `chords` is a two-dimensional array aligned by line and, for word-array lines, by word:
 
 ```json
 {
@@ -60,9 +60,9 @@ Each part's `lines` may mix plain strings and arrays of words. Word arrays displ
 }
 ```
 
-Chord entries are named strings or `null`; null means no chord change at that word. Symbols are stored verbatim and displayed above their associated words. Chords may be omitted or `null`; chordless legacy songs need no `key`. If any non-null chord is supplied, `key` is required. When chords are present, row count must equal line count. Plain-string lines accept a `null` chord row or an empty array; word-array lines accept a `null` row or an array with exactly one entry per word. Word-array lines work without chords. Null lines and null words are invalid.
+Chord entries are symbols or `null`; null means no chord change at that word. Source symbols are preserved byte-for-byte. `N.C.` and `N.C` markers are preserved in their original spelling and pass through transposition unchanged. Chord roots and terminal slash basses are spelled diatonically from the source and target key letters, including double sharps and double flats; opaque suffixes such as `C/G7` and `C6/9` are preserved. A slash segment is rejected only when it is an unambiguous note token with an invalid root, such as `C/H`. Chords may be omitted or `null`; chordless songs need no `key`. If any transposable chord appears in a part referenced by `order`, `key` is required. Chords in hidden or unordered parts are still validated but do not require a key. When chords are present, row count must equal line count. Plain-string lines accept a `null` chord row or an empty array; word-array lines accept a `null` row or an array with exactly one entry per word. Word-array lines work without chords. Null lines and null words are invalid.
 
-Songs with chord annotations show a key selector. The initial page includes every transposition, so switching keys updates the displayed lyrics without a request. The selected key and chord visibility are kept in the URL, so links and reloads restore the same view.
+Songs with transposable chords in their rendered order show a key selector. All transpositions are built once at startup; switching keys updates the displayed lyrics without a request or per-request transposition. Songs with only `N.C.` annotations get the chord-visibility control but no key selector. A key query is ignored for songs without pitched rendered chords; on pitched songs an unknown key returns `400 Bad Request`. The selected key and chord visibility are kept in the URL, so links and reloads restore the same view.
 
 ## Container
 
@@ -90,6 +90,10 @@ go run github.com/a-h/templ/cmd/templ@v0.3.1100 generate
 The only application Go dependency is `github.com/a-h/templ` v0.3.1100. htmx v4.0.1 is vendored at `static/htmx.min.js` from [jsDelivr](https://cdn.jsdelivr.net/npm/htmx.org@4.0.1/dist/htmx.min.js), with its license in `static/htmx.LICENSE`. SHA-384: `429f6b742f07ec4a8ea17fa74743f744f1b63688e2faa7702651a97f3c1026c7cea69dec1b021d48ff713b7f94944867`.
 
 All styling lives in `static/styles.css`; colors use custom properties. CSS uses native nesting as documented by [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_nesting/Using_CSS_nesting).
+
+## Caching and shutdown
+
+Static asset URLs include a content-derived `?v=` token. Exactly one `v` parameter equal to the startup token is served with `Cache-Control: public, max-age=31536000, immutable`. Missing, repeated, or mismatched version parameters use `no-store`; missing files and directories return `404`. HTML responses use `Cache-Control: no-cache`, and `/healthz` is `no-store`. The version token is computed once at startup from the embedded static files. `SIGINT` and `SIGTERM` stop accepting connections and drain in-flight requests before the process exits.
 
 ## Deployment
 

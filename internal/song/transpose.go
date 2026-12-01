@@ -22,7 +22,7 @@ var chromaticKeys = []struct {
 }
 
 func (s Song) KeyOptions(selected string) []KeyOption {
-	if !s.hasChords() {
+	if !s.hasPitchedChords() {
 		return nil
 	}
 	original, pitch, mode, ok := parseKey(s.Key)
@@ -55,19 +55,20 @@ func (s Song) KeyOptions(selected string) []KeyOption {
 
 // Transpose returns a shallow copy with transposed chord annotations.
 func (s Song) Transpose(target string) (Song, error) {
-	if target == "" {
+	if target == "" || !s.hasPitchedChords() {
 		return s, nil
 	}
 	original, sourcePitch, mode, ok := parseKey(s.Key)
-	if !ok || !s.hasChords() {
+	if !ok {
 		return Song{}, fmt.Errorf("cannot transpose song without recognized key and chords")
 	}
 	options := s.KeyOptions("")
 	var targetPitch int
+	var targetRoot string
 	valid := false
 	for _, option := range options {
 		if target == option.Value {
-			_, targetPitch, _, valid = parseKey(option.Value)
+			targetRoot, _, targetPitch, valid = parseNote(option.Value)
 			break
 		}
 	}
@@ -77,7 +78,12 @@ func (s Song) Transpose(target string) (Song, error) {
 	if target == original {
 		return s, nil
 	}
+	sourceRoot, _, _, sourceOK := parseNote(original)
+	if !sourceOK {
+		return Song{}, fmt.Errorf("invalid source key %q", s.Key)
+	}
 	shift := (targetPitch - sourcePitch + 12) % 12
+	letterShift := (letterIndex(targetRoot[0]) - letterIndex(sourceRoot[0]) + 7) % 7
 	preferFlats := prefersFlatKey(target, targetPitch, mode == " minor")
 
 	// Validate and prepare every chord before allocating the changed song.
@@ -88,7 +94,7 @@ func (s Song) Transpose(target string) (Song, error) {
 				if chord == nil {
 					continue
 				}
-				value, err := transposeChord(*chord, shift, preferFlats)
+				value, err := transposeChord(*chord, shift, letterShift, preferFlats)
 				if err != nil {
 					return Song{}, fmt.Errorf("part %q line %d chord %d: %w", partName, rowIndex, cellIndex, err)
 				}
@@ -142,19 +148,6 @@ type chordLocation struct {
 	row, cell int
 }
 
-func (s Song) hasChords() bool {
-	for _, part := range s.Parts {
-		for _, row := range part.Chords {
-			for _, chord := range row {
-				if chord != nil {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
 func parseKey(key string) (original string, pitch int, mode string, ok bool) {
 	key = strings.TrimSpace(key)
 	root, n, rootPitch, ok := parseNote(key)
@@ -165,7 +158,7 @@ func parseKey(key string) (original string, pitch int, mode string, ok bool) {
 	switch suffix {
 	case "", "major", "maj":
 		if suffix != "" {
-			mode = " " + strings.TrimSpace(key[n:])
+			mode = " major"
 		}
 	case "m", "min", "minor":
 		mode = " minor"
@@ -180,7 +173,7 @@ func parseNote(text string) (root string, consumed, pitch int, ok bool) {
 		return "", 0, 0, false
 	}
 	letter := text[0]
-	base := -1
+	var base int
 	switch letter {
 	case 'C', 'c':
 		base = 0
@@ -201,64 +194,112 @@ func parseNote(text string) (root string, consumed, pitch int, ok bool) {
 	}
 	root = string([]byte{byte(strings.ToUpper(string(letter))[0])})
 	consumed = 1
-	if consumed < len(text) {
-		switch text[consumed] {
-		case '#':
-			root += "#"
-			base++
-			consumed++
-		case 'b':
-			root += "b"
-			base--
-			consumed++
-		}
-	}
-	if consumed < len(text) {
+	accidental := byte(0)
+	for consumed < len(text) {
 		r, size := utf8.DecodeRuneInString(text[consumed:])
-		if r == '♯' || r == '♭' {
-			if root != string([]byte{byte(strings.ToUpper(string(letter))[0])}) {
+		switch r {
+		case '#', '♯':
+			if accidental == 'b' {
 				return "", 0, 0, false
 			}
-			if r == '♯' {
-				root += "#"
-				base++
-			} else {
-				root += "b"
-				base--
-			}
+			root += "#"
+			base++
+			accidental = '#'
 			consumed += size
+		case 'b', '♭':
+			if accidental == '#' {
+				return "", 0, 0, false
+			}
+			root += "b"
+			base--
+			accidental = 'b'
+			consumed += size
+		default:
+			return root, consumed, ((base % 12) + 12) % 12, true
 		}
 	}
-	return root, consumed, (base + 12) % 12, true
+	return root, consumed, ((base % 12) + 12) % 12, true
 }
 
-func transposeChord(chord string, shift int, preferFlats bool) (string, error) {
-	if chord == "N.C." || chord == "N.C" {
+func transposeChord(chord string, shift, letterShift int, preferFlats bool) (string, error) {
+	if isNoChord(chord) {
 		return chord, nil
 	}
-	_, consumed, pitch, ok := parseNote(chord)
+	core := strings.TrimSpace(chord)
+	prefix := chord[:len(chord)-len(strings.TrimLeft(chord, " \t\r\n"))]
+	suffix := chord[len(strings.TrimRight(chord, " \t\r\n")):]
+	root, consumed, pitch, ok := parseNote(core)
 	if !ok {
 		return "", fmt.Errorf("unsupported chord %q", chord)
 	}
-	result := noteForStyle(pitch+shift, preferFlats) + chord[consumed:]
+	result := spellDiatonic(root, letterShift, pitch+shift, preferFlats) + core[consumed:]
 	// Only a slash followed by a terminal note is a bass. Internal forms such
-	// as C6/9 remain part of the unchanged chord suffix.
+	// as C6/9 and slash suffixes such as G7 remain opaque.
 	if slash := strings.LastIndex(result, "/"); slash >= 0 {
 		bass := result[slash+1:]
-		_, bassLen, bassPitch, bassOK := parseNote(bass)
-		if bassOK && bassLen == len(bass) {
-			result = result[:slash+1] + noteForStyle(bassPitch+shift, preferFlats)
+		if bassRoot, bassLen, bassPitch, bassOK := parseNote(bass); bassOK && bassLen == len(bass) {
+			result = result[:slash+1] + spellDiatonic(bassRoot, letterShift, bassPitch+shift, preferFlats)
 		}
 	}
-	return result, nil
+	return prefix + result + suffix, nil
 }
 
-func noteForStyle(pitch int, preferFlats bool) string {
-	pitch = (pitch%12 + 12) % 12
-	if preferFlats {
-		return [...]string{"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"}[pitch]
+var diatonicLetters = "CDEFGAB"
+var letterPitches = map[byte]int{
+	'C': 0,
+	'D': 2,
+	'E': 4,
+	'F': 5,
+	'G': 7,
+	'A': 9,
+	'B': 11,
+}
+
+func letterIndex(letter byte) int {
+	switch letter {
+	case 'C', 'c':
+		return 0
+	case 'D', 'd':
+		return 1
+	case 'E', 'e':
+		return 2
+	case 'F', 'f':
+		return 3
+	case 'G', 'g':
+		return 4
+	case 'A', 'a':
+		return 5
+	case 'B', 'b':
+		return 6
+	default:
+		return 0
 	}
-	return [...]string{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}[pitch]
+}
+
+func spellDiatonic(sourceRoot string, letterShift, targetPitch int, preferFlats bool) string {
+	if sourceRoot == "" {
+		return ""
+	}
+	targetLetter := diatonicLetters[(letterIndex(sourceRoot[0])+letterShift)%len(diatonicLetters)]
+	natural := letterPitches[targetLetter]
+	difference := (targetPitch - natural) % 12
+	if difference < 0 {
+		difference += 12
+	}
+	if difference > 6 {
+		difference -= 12
+	}
+	if difference == 6 && preferFlats {
+		difference = -6
+	}
+	switch {
+	case difference > 0:
+		return string(targetLetter) + strings.Repeat("#", difference)
+	case difference < 0:
+		return string(targetLetter) + strings.Repeat("b", -difference)
+	default:
+		return string(targetLetter)
+	}
 }
 
 func prefersFlatKey(tonic string, pitch int, minor bool) bool {

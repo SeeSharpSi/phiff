@@ -1,9 +1,14 @@
 (() => {
+	if (window.__worshipTitleRollLoaded) return;
+	window.__worshipTitleRollLoaded = true;
+
 	const MAX_DURATION = 2250;
 	const FADE_DURATION = 450;
 	const FADE_START_DELAY = 0;
 	const FADE_STAGGER = 50;
+	const FADE_STAGGER_MAX = 450;
 	const FADE_LOAD_LIMIT = 4000;
+	const ENTRANCE_READY_TIMEOUT = 1000;
 	const LETTER_STAGGER = 200;
 	const BOUNCE_SPREAD = 60;
 	const BOUNCE_ACCELERATION = 420;
@@ -12,6 +17,9 @@
 	const BOUNCE_MAX_VELOCITY = 600;
 	const BOUNCE_VIEWPORT_MARGIN = 8;
 	const BOUNCE_REBOUND = 20;
+	const FONT_STEP_MIN = -2;
+	const FONT_STEP_MAX = 6;
+	const FONT_STORAGE_KEY = "worship.lyricsFontStep";
 	const ALPHABETS = {
 		lower: " abcdefghijklmnopqrstuvwxyz",
 		upper: " ABCDEFGHIJKLMNOPQRSTUVWXYZ",
@@ -23,6 +31,28 @@
 	let motionEnabled = !motionQuery.matches;
 	let songFadesInitialized = false;
 	let songFadeAnimations = [];
+	let songFadeLoadTimer = 0;
+	let songFadeLoadPlay = null;
+	let songFadePending = false;
+	let songFadesStarted = false;
+	let pendingEntrance = false;
+	let focusAfterSettle = false;
+	const entranceTimers = new Set();
+	const entranceObservers = new Set();
+	let entranceGeneration = 0;
+
+	const readStoredFontStep = () => {
+		try {
+			const raw = window.localStorage.getItem(FONT_STORAGE_KEY);
+			if (raw === null) return 0;
+			const stored = Number.parseInt(raw, 10);
+			if (!Number.isInteger(stored)) return 0;
+			return Math.min(FONT_STEP_MAX, Math.max(FONT_STEP_MIN, stored));
+		} catch (error) {
+			return 0;
+		}
+	};
+	let fontStep = readStoredFontStep();
 
 	const settleIntro = () => {
 		if (typeof intro?.ready === "function") intro.ready();
@@ -38,12 +68,32 @@
 		activeControllers.push({ host, controller });
 	};
 
+	const clearPendingEntrance = () => {
+		entranceGeneration++;
+		for (const id of entranceTimers) clearTimeout(id);
+		entranceTimers.clear();
+		for (const observer of entranceObservers) observer.disconnect();
+		entranceObservers.clear();
+	};
+
+	const queueEntrance = (callback, delay, generation = entranceGeneration) => {
+		const id = setTimeout(() => {
+			entranceTimers.delete(id);
+			if (generation !== entranceGeneration) return;
+			callback();
+		}, delay);
+		entranceTimers.add(id);
+		return id;
+	};
+
 	const destroyDisconnected = () => {
+		let removed = false;
 		for (let index = activeControllers.length - 1; index >= 0; index--) {
 			const item = activeControllers[index];
 			if (item.host.isConnected) continue;
 			item.controller.destroy();
 			activeControllers.splice(index, 1);
+			removed = true;
 		}
 		for (let index = activeBounces.length - 1; index >= 0; index--) {
 			const item = activeBounces[index];
@@ -51,9 +101,17 @@
 			item.destroy();
 			activeBounces.splice(index, 1);
 		}
+		for (let index = songFadeAnimations.length - 1; index >= 0; index--) {
+			const animation = songFadeAnimations[index];
+			if (animation.effect?.target?.isConnected) continue;
+			animation.cancel();
+			songFadeAnimations.splice(index, 1);
+		}
+		if (removed) clearPendingEntrance();
 	};
 
 	const stopTitleRolls = () => {
+		clearPendingEntrance();
 		for (let index = activeControllers.length - 1; index >= 0; index--) {
 			activeControllers[index].controller.destroy();
 			activeControllers.splice(index, 1);
@@ -63,33 +121,69 @@
 		}
 	};
 
+	const stopTitleBounces = () => {
+		for (const item of activeBounces) item.cancel();
+	};
+
+	const stopTitleMotion = () => {
+		stopTitleRolls();
+		stopTitleBounces();
+	};
+
 	const whenReady = (element) =>
 		new Promise((resolve) => {
 			if (element.hasAttribute("data-rn-ready")) {
-				resolve();
+				resolve(true);
 				return;
 			}
-			const observer = new MutationObserver(() => {
+			let settled = false;
+			let timer = 0;
+			let observer = null;
+			const finish = (ready) => {
+				if (settled) return;
+				settled = true;
+				if (timer) {
+					clearTimeout(timer);
+					entranceTimers.delete(timer);
+					timer = 0;
+				}
+				observer?.disconnect();
+				if (observer) entranceObservers.delete(observer);
+				resolve(ready);
+			};
+			observer = new MutationObserver(() => {
 				if (!element.hasAttribute("data-rn-ready")) return;
-				observer.disconnect();
-				resolve();
+				finish(true);
 			});
+			entranceObservers.add(observer);
 			observer.observe(element, {
 				attributes: true,
 				attributeFilter: ["data-rn-ready"],
 			});
-			setTimeout(() => {
-				observer.disconnect();
-				resolve();
-			}, 100);
+			timer = queueEntrance(() => finish(false), ENTRANCE_READY_TIMEOUT);
 		});
 
 	const startControllers = (controllers) => {
-		Promise.all(controllers.map((item) => whenReady(item.host))).then(() => {
-			controllers.forEach((item, index) => {
-				setTimeout(() => {
-					item.controller.update({ text: item.target });
-				}, index * LETTER_STAGGER);
+		const generation = entranceGeneration;
+		Promise.all(controllers.map((item) => whenReady(item.host))).then((ready) => {
+			if (generation !== entranceGeneration) return;
+			if (ready.some((value) => !value)) {
+				stopTitleRolls();
+				failIntro();
+				return;
+			}
+			requestAnimationFrame(() => {
+				if (generation !== entranceGeneration) return;
+				controllers.forEach((item, index) => {
+					queueEntrance(
+						() => {
+							if (!item.host.isConnected) return;
+							item.controller.update({ text: item.target });
+						},
+						index * LETTER_STAGGER,
+						generation,
+					);
+				});
 			});
 		});
 	};
@@ -102,7 +196,7 @@
 		const trigger = document.createElement("button");
 		trigger.type = "button";
 		trigger.className = "title-roll-trigger";
-		trigger.setAttribute("aria-label", title.getAttribute("aria-label") ?? "Songs");
+		trigger.setAttribute("aria-label", "Bounce the Songs heading");
 		trigger.append(...slots);
 		title.replaceChildren(trigger);
 		title.dataset.bounceInitialized = "true";
@@ -194,6 +288,7 @@
 		trigger.addEventListener("click", tap);
 		const entry = {
 			title,
+			cancel,
 			setEnabled(enabled) {
 				if (enabled) trigger.removeAttribute("aria-disabled");
 				else trigger.setAttribute("aria-disabled", "true");
@@ -208,12 +303,10 @@
 		activeBounces.push(entry);
 	};
 
-	const initTitle = (animateEntrance) => {
+	const startTitleEntrance = () => {
 		const title = document.querySelector("[data-rolling-title]");
-		if (!title || title.dataset.rollingInitialized) return;
-		title.dataset.rollingInitialized = "true";
-		if (motionEnabled) initTitleBounce(title);
-		if (!animateEntrance || !motionEnabled) return;
+		if (!title || !motionEnabled) return;
+		if (title.querySelector(".title-slot.is-rolling")) return;
 
 		if (!window.RollingNumber) {
 			failIntro();
@@ -259,6 +352,36 @@
 		startControllers(controllers);
 	};
 
+	const initTitle = (animateEntrance) => {
+		const title = document.querySelector("[data-rolling-title]");
+		if (!title || title.dataset.rollingInitialized) return;
+		title.dataset.rollingInitialized = "true";
+		if (motionEnabled) initTitleBounce(title);
+		if (!animateEntrance || !motionEnabled || document.hidden) return;
+		startTitleEntrance();
+	};
+
+	const stopSongFadeWait = () => {
+		if (songFadeLoadTimer) clearTimeout(songFadeLoadTimer);
+		songFadeLoadTimer = 0;
+		if (songFadeLoadPlay) window.removeEventListener("load", songFadeLoadPlay);
+		songFadeLoadPlay = null;
+	};
+
+	const startSongFades = () => {
+		if (!songFadePending || songFadesStarted || document.hidden) return;
+		if (!motionEnabled) {
+			cancelSongFades();
+			return;
+		}
+		songFadePending = false;
+		songFadesStarted = true;
+		for (const animation of songFadeAnimations) {
+			animation.currentTime = 0;
+			animation.play();
+		}
+	};
+
 	const initSongFades = () => {
 		if (songFadesInitialized) return;
 		songFadesInitialized = true;
@@ -286,7 +409,9 @@
 					],
 					{
 						duration: FADE_DURATION,
-						delay: FADE_START_DELAY + entryIndex * FADE_STAGGER,
+						delay:
+							FADE_START_DELAY +
+							Math.min(entryIndex * FADE_STAGGER, FADE_STAGGER_MAX),
 						easing: "ease-out",
 						fill: "backwards",
 					},
@@ -300,24 +425,28 @@
 			return;
 		}
 		songFadeAnimations = animations;
-		let loadTimer = 0;
 		const play = () => {
-			if (loadTimer) clearTimeout(loadTimer);
-			loadTimer = 0;
+			stopSongFadeWait();
 			if (!motionEnabled) return;
-			for (const animation of songFadeAnimations) animation.play();
+			songFadePending = true;
+			startSongFades();
 		};
 		if (document.readyState === "complete") play();
 		else {
+			songFadeLoadPlay = play;
 			window.addEventListener("load", play, { once: true });
-			loadTimer = setTimeout(() => {
-				loadTimer = 0;
+			songFadeLoadTimer = setTimeout(() => {
+				songFadeLoadTimer = 0;
+				songFadeLoadPlay = null;
 				cancelSongFades();
 			}, FADE_LOAD_LIMIT);
 		}
 	};
 
 	const cancelSongFades = () => {
+		stopSongFadeWait();
+		songFadePending = false;
+		songFadesStarted = false;
 		for (const animation of songFadeAnimations) animation.cancel();
 		songFadeAnimations = [];
 	};
@@ -336,7 +465,7 @@
 		if (selector) url.searchParams.set("key", selector.value);
 		if (toggle?.checked) url.searchParams.set("chords", "on");
 		else url.searchParams.delete("chords");
-		window.history.replaceState(null, "", url);
+		window.history.replaceState(window.history.state, "", url);
 	};
 
 	const selectKey = (key) => {
@@ -345,10 +474,25 @@
 		}
 	};
 
+	const hideKeySubmit = (form) => {
+		const submit = form?.querySelector("[data-native-submit]");
+		if (submit) submit.hidden = true;
+	};
 	const initKeySelector = () => {
 		const selector = document.querySelector("#song-key");
 		if (!selector) return;
 		selectKey(selector.value);
+		const form = selector.closest("form.key-form");
+		if (form && !form.dataset.bound) {
+			form.dataset.bound = "true";
+			form.addEventListener("submit", (event) => {
+				event.preventDefault();
+				selectKey(selector.value);
+				syncChordVisibility();
+				updateSongURL();
+			});
+		}
+		if (form) hideKeySubmit(form);
 		if (selector.dataset.bound) return;
 		selector.dataset.bound = "true";
 		selector.addEventListener("change", () => {
@@ -357,35 +501,96 @@
 		});
 	};
 
-	const adjustLyricsFont = (direction) => {
+	const applyFontStep = () => {
 		const lyrics = document.querySelector("#song-lyrics");
 		if (!lyrics) return;
-		const current = Number(lyrics.dataset.fontScale ?? "1");
-		const next = Math.min(1.6, Math.max(0.8, current + direction * 0.1));
-		lyrics.dataset.fontScale = String(next);
-		lyrics.style.setProperty("--lyrics-size", `${next}em`);
+		lyrics.dataset.fontStep = String(fontStep);
+		lyrics.style.setProperty("--lyrics-size", `${1 + fontStep / 10}em`);
+	};
+
+	const persistFontStep = () => {
+		try {
+			window.localStorage.setItem(FONT_STORAGE_KEY, String(fontStep));
+		} catch (error) {}
+	};
+
+	const adjustLyricsFont = (direction) => {
+		fontStep = Math.min(
+			FONT_STEP_MAX,
+			Math.max(FONT_STEP_MIN, fontStep + direction),
+		);
+		applyFontStep();
+		persistFontStep();
+	};
+
+	const revealFontControls = () => {
+		const controls = document.querySelector("[data-font-controls]");
+		if (controls) controls.hidden = false;
+	};
+
+	const hideChordOnlySubmit = () => {
+		const form = document.querySelector("form.key-form");
+		if (!form || form.querySelector("#song-key")) return;
+		const submit = form.querySelector("[data-native-submit]");
+		if (submit) submit.hidden = true;
+	};
+
+	const hideTagSubmit = () => {
+		if (!window.htmx || typeof window.htmx.ajax !== "function") return;
+		const form = document.querySelector(".tag-filter-form");
+		const submit = form?.querySelector("[data-native-submit]");
+		if (submit) submit.hidden = true;
 	};
 
 	const init = (animateTitle) => {
 		destroyDisconnected();
 		syncChordVisibility();
 		initKeySelector();
+		hideChordOnlySubmit();
+		hideTagSubmit();
+		applyFontStep();
+		revealFontControls();
 		initTitle(animateTitle);
+	};
+
+	const startPendingEntrance = () => {
+		if (!pendingEntrance || document.hidden) return;
+		pendingEntrance = false;
+		try {
+			if (
+				!motionEnabled ||
+				!document.documentElement.classList.contains("motion-pending")
+			) {
+				settleIntro();
+				return;
+			}
+			startTitleEntrance();
+			settleIntro();
+			initSongFades();
+		} catch (error) {
+			pendingEntrance = false;
+			stopTitleRolls();
+			cancelSongFades();
+			failIntro();
+		}
 	};
 
 	const boot = () => {
 		const gatePending = document.documentElement.classList.contains("motion-pending");
-		const allowEntrance = motionEnabled && gatePending;
+		let allowEntrance = motionEnabled && gatePending;
+		if (allowEntrance && document.hidden) {
+			pendingEntrance = true;
+			allowEntrance = false;
+		}
 		try {
 			init(allowEntrance);
-			settleIntro();
+			if (!pendingEntrance) settleIntro();
 			if (allowEntrance) initSongFades();
 		} catch (error) {
+			pendingEntrance = false;
 			stopTitleRolls();
 			cancelSongFades();
 			failIntro();
-		} finally {
-			settleIntro();
 		}
 	};
 
@@ -409,6 +614,11 @@
 		boot();
 	}
 	motionQuery.addEventListener("change", handleMotionChange);
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) return;
+		startSongFades();
+		startPendingEntrance();
+	});
 	document.addEventListener("change", (event) => {
 		if (event.target instanceof HTMLInputElement && event.target.id === "show-chords") {
 			syncChordVisibility();
@@ -420,6 +630,71 @@
 		if (!button) return;
 		adjustLyricsFont(button.dataset.fontAction === "increase" ? 1 : -1);
 	});
+	const clearNavError = () => {
+		for (const element of document.querySelectorAll("[data-nav-error]")) {
+			element.remove();
+		}
+	};
+	const retryPathFor = (ctx) => {
+		let url;
+		try {
+			url = new URL(ctx?.request?.action ?? "", location.href);
+		} catch (error) {
+			return "";
+		}
+		const source = ctx?.sourceElement;
+		if (source instanceof HTMLFormElement && source.method.toLowerCase() === "get") {
+			url.search = "";
+			try {
+				for (const [key, value] of new FormData(source)) {
+					if (typeof value === "string") url.searchParams.append(key, value);
+				}
+			} catch (error) {}
+		}
+		if (url.origin !== location.origin) return "";
+		return url.pathname + url.search + url.hash;
+	};
+	const showNavError = (ctx) => {
+		clearNavError();
+		const content = document.querySelector("#content") ?? document.body;
+		if (!content) return;
+		const box = document.createElement("div");
+		box.className = "nav-status";
+		box.dataset.navError = "";
+		box.setAttribute("role", "alert");
+		const message = document.createElement("p");
+		message.textContent =
+			"Couldn't load the requested page. Check your connection and try again.";
+		box.append(message);
+		const retryPath = retryPathFor(ctx);
+		if (retryPath) {
+			const retry = document.createElement("a");
+			retry.href = retryPath;
+			retry.textContent = "Try again";
+			box.append(retry);
+		}
+		content.prepend(box);
+	};
+	const focusPageHeading = () => {
+		if (!focusAfterSettle) return;
+		focusAfterSettle = false;
+		const heading = document.querySelector("[data-page-heading]");
+		if (heading instanceof HTMLElement) heading.focus({ preventScroll: true });
+	};
+	document.addEventListener(
+		"click",
+		(event) => {
+			if (!(event.target instanceof Element)) return;
+			if (event.button !== 0) return;
+			if (!(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) {
+				return;
+			}
+			const link = event.target.closest("a[href]");
+			if (!link) return;
+			event.stopPropagation();
+		},
+		true,
+	);
 	const refresh = () => {
 		try {
 			init(motionEnabled);
@@ -428,8 +703,56 @@
 			failIntro();
 		}
 	};
-	document.addEventListener("htmx:after:swap", refresh);
-	document.addEventListener("htmx:after:settle", refresh);
+	const navigationSource = (event) => {
+		const source =
+			event.detail?.elt ??
+			event.detail?.ctx?.sourceElement ??
+			event.target;
+		if (!(source instanceof Element)) return null;
+		return source.closest(".song-link, .home-link");
+	};
+	document.addEventListener("htmx:before:request", (event) => {
+		clearNavError();
+		if (!navigationSource(event)) return;
+		stopTitleMotion();
+		cancelSongFades();
+	});
+	document.addEventListener("htmx:before:history:restore", () => {
+		stopTitleMotion();
+		cancelSongFades();
+	});
+	document.addEventListener("htmx:response:error", (event) => {
+		const ctx = event.detail?.ctx;
+		if (!ctx || (ctx.response?.status ?? 0) < 400) return;
+		showNavError(ctx);
+	});
+	document.addEventListener("htmx:error", (event) => {
+		const error = event.detail?.error;
+		if (error?.name === "AbortError") return;
+		showNavError(event.detail?.ctx);
+	});
+	document.addEventListener("htmx:before:swap", (event) => {
+		const ctx = event.detail?.ctx;
+		if ((ctx?.response?.status ?? 0) >= 400) {
+			event.preventDefault();
+			focusAfterSettle = false;
+			return;
+		}
+		const target = ctx?.target;
+		if (target === document.body || target?.id === "content") {
+			focusAfterSettle = true;
+		}
+	});
+	document.addEventListener("htmx:before:settle", refresh);
+	document.addEventListener("htmx:after:swap", () => {
+		clearNavError();
+		const title = document.querySelector("[data-rolling-title]");
+		if (title && !title.dataset.rollingInitialized) refresh();
+	});
+	document.addEventListener("htmx:after:settle", () => {
+		clearNavError();
+		focusPageHeading();
+	});
 	document.addEventListener(
 		"pointerdown",
 		(event) => {

@@ -1,15 +1,24 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
+	"os"
+	"os/signal"
+	"path"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/a-h/templ"
 	"worship-site/internal/song"
@@ -42,10 +51,19 @@ var staticVersion = func() string {
 	return hex.EncodeToString(hash.Sum(nil))[:12]
 }()
 
+type songView struct {
+	item        song.Song
+	options     []song.KeyOption
+	variants    map[string]song.Song
+	originalKey string
+}
+
 type app struct {
-	songs  []song.Song
-	bySlug map[string]song.Song
-	static http.Handler
+	songs    []song.Song
+	bySlug   map[string]songView
+	allTags  []string
+	staticFS fs.FS
+	static   http.Handler
 }
 
 func newApp(songs []song.Song) (*app, error) {
@@ -53,21 +71,67 @@ func newApp(songs []song.Song) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	bySlug := make(map[string]song.Song, len(songs))
+	bySlug := make(map[string]songView, len(songs))
 	for _, item := range songs {
-		bySlug[item.Slug] = item
+		view := songView{item: item, variants: make(map[string]song.Song)}
+		options := item.KeyOptions("")
+		if len(options) > 0 {
+			view.options = options
+			for _, option := range options {
+				transposed, err := item.Transpose(option.Value)
+				if err != nil {
+					return nil, fmt.Errorf("song %q: build key variants: %w", item.Slug, err)
+				}
+				view.variants[option.Value] = transposed
+				if option.Selected {
+					view.originalKey = option.Value
+				}
+			}
+		}
+		bySlug[item.Slug] = view
 	}
-	return &app{songs: songs, bySlug: bySlug, static: http.StripPrefix("/static/", http.FileServer(http.FS(staticFS)))}, nil
+	return &app{
+		songs:    songs,
+		bySlug:   bySlug,
+		allTags:  song.AllTags(songs),
+		staticFS: staticFS,
+		static:   http.StripPrefix("/static/", http.FileServer(http.FS(staticFS))),
+	}, nil
+}
+
+func (a *app) serveStatic(w http.ResponseWriter, r *http.Request) {
+	rel := strings.TrimPrefix(r.URL.Path, "/static/")
+	name := path.Clean(rel)
+	if rel == "" || name == "." || !fs.ValidPath(name) {
+		w.Header().Set("Cache-Control", "no-store")
+		http.NotFound(w, r)
+		return
+	}
+	info, err := fs.Stat(a.staticFS, name)
+	if err != nil || info.IsDir() {
+		w.Header().Set("Cache-Control", "no-store")
+		http.NotFound(w, r)
+		return
+	}
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	versions := query["v"]
+	if err == nil && len(query) == 1 && len(versions) == 1 && versions[0] == staticVersion {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-store")
+	}
+	a.static.ServeHTTP(w, r)
 }
 
 func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
+		w.Header().Set("Cache-Control", "no-store")
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/static/") {
-		a.static.ServeHTTP(w, r)
+		a.serveStatic(w, r)
 		return
 	}
 	if r.URL.Path == "/healthz" {
@@ -77,51 +141,54 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintln(w, "ok")
 		return
 	}
+	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Vary", "HX-Request, HX-History-Restore-Request, HX-Request-Type")
 
+	query := r.URL.Query()
+	selectedTags := song.NormalizeTags(query["tag"])
+	allTags := a.allTags
 	var page templ.Component
 	title := "Songs"
 	if r.URL.Path == "/" {
-		selectedTags := r.URL.Query()["tag"]
-		page = templates.SongList(song.FilterByTags(a.songs, selectedTags), song.AllTags(a.songs), selectedTags)
+		page = templates.SongList(song.FilterByTags(a.songs, selectedTags), allTags, selectedTags)
 	} else {
 		slug := strings.TrimPrefix(r.URL.Path, "/")
 		if slug == "" || strings.Contains(slug, "/") || strings.Contains(slug, ".") {
 			http.NotFound(w, r)
 			return
 		}
-		item, ok := a.bySlug[slug]
+		view, ok := a.bySlug[slug]
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
+		item := view.item
 		title = item.Title
-		selectedKey := r.URL.Query().Get("key")
-		if selectedKey != "" {
-			if _, err := item.Transpose(selectedKey); err != nil {
+		selectedKey := query.Get("key")
+		keyOptions := []song.KeyOption(nil)
+		variants := make([]templates.LyricsVariant, 0, len(view.options))
+		if len(view.options) > 0 {
+			if selectedKey == "" {
+				selectedKey = view.originalKey
+			}
+			if _, ok := view.variants[selectedKey]; !ok {
 				http.Error(w, "invalid key", http.StatusBadRequest)
 				return
 			}
-		}
-		keyOptions := item.KeyOptions(selectedKey)
-		variants := make([]templates.LyricsVariant, 0, len(keyOptions))
-		if len(keyOptions) == 0 {
-			variants = append(variants, templates.LyricsVariant{Song: item, Selected: true})
-		} else {
-			for _, option := range keyOptions {
-				transposed, err := item.Transpose(option.Value)
-				if err != nil {
-					http.Error(w, "render page", http.StatusInternalServerError)
-					return
-				}
+			keyOptions = make([]song.KeyOption, len(view.options))
+			copy(keyOptions, view.options)
+			for index := range keyOptions {
+				keyOptions[index].Selected = keyOptions[index].Value == selectedKey
 				variants = append(variants, templates.LyricsVariant{
-					Key:      option.Value,
-					Song:     transposed,
-					Selected: option.Selected,
+					Key:      keyOptions[index].Value,
+					Song:     view.variants[keyOptions[index].Value],
+					Selected: keyOptions[index].Selected,
 				})
 			}
+		} else {
+			variants = append(variants, templates.LyricsVariant{Song: item, Selected: true})
 		}
-		page = templates.SongPage(item, keyOptions, r.URL.Query().Get("chords") == "on", variants)
+		page = templates.SongPage(item, keyOptions, query.Get("chords") == "on", variants, templates.KnownTags(allTags, selectedTags))
 	}
 
 	fragment := r.Header.Get("HX-Request") == "true" &&
@@ -133,6 +200,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var output strings.Builder
 	if err := component.Render(r.Context(), &output); err != nil {
+		log.Printf("render %s: %v", r.URL.Path, err)
 		http.Error(w, "render page", http.StatusInternalServerError)
 		return
 	}
@@ -158,6 +226,43 @@ func run(addr string) error {
 	if err != nil {
 		return err
 	}
-	log.Printf("listening on http://%s", addr)
-	return http.ListenAndServe(addr, application)
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	server := &http.Server{
+		Handler:           application,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	errCh := make(chan error, 1)
+	go func() {
+		log.Printf("listening on http://%s", listener.Addr())
+		errCh <- server.Serve(listener)
+	}()
+
+	select {
+	case err := <-errCh:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			_ = server.Close()
+			return err
+		}
+		if err := <-errCh; err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	}
 }

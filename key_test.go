@@ -151,3 +151,24 @@ func TestChordlessSongHidesKeySelector(t *testing.T) {
 		t.Fatalf("chordless song response = %d %q", res.Code, res.Body.String())
 	}
 }
+
+func TestKeySelectorCanonicalModeLabel(t *testing.T) {
+	item := song.Song{
+		Slug:  "mode-spelling",
+		Title: "Mode spelling",
+		Key:   "Cmaj",
+		Parts: map[string]song.Part{
+			"verse": {Label: "Verse", Lines: []string{"A lyric"}, WordLines: [][]string{{"A", "lyric"}}, Chords: [][]*string{{ptr("C"), nil}}},
+		},
+		Order: []string{"verse"},
+	}
+	handler, err := newApp([]song.Song{item})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/mode-spelling", nil))
+	if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `value="C" selected>C major (original)</option>`) {
+		t.Fatalf("canonical mode response = %d %q", res.Code, res.Body.String())
+	}
+}

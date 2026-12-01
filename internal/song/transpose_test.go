@@ -101,7 +101,7 @@ func TestTransposeWrappingAndUnicodeAccidentals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if chord := *got.Parts["verse"].Chords[0][0]; chord != "Bm/G" {
+	if chord := *got.Parts["verse"].Chords[0][0]; chord != "Cbm/G" {
 		t.Fatalf("wrapped chord = %q", chord)
 	}
 
@@ -135,8 +135,8 @@ func TestKeyOptionsAndTransposeWithoutChords(t *testing.T) {
 	if s.KeyOptions("") != nil {
 		t.Fatal("chordless song has key options")
 	}
-	if _, err := s.Transpose("D"); err == nil {
-		t.Fatal("chordless song transposed")
+	if got, err := s.Transpose("D"); err != nil || len(got.Parts) != 0 {
+		t.Fatalf("chordless song should ignore the key: %v", err)
 	}
 	s.Parts = map[string]Part{"verse": {Chords: [][]*string{{chord("C")}}}}
 	s.Key = "H"
@@ -153,3 +153,81 @@ func transpositionSong(key string, rows [][]*string) Song {
 }
 
 func chord(value string) *string { return &value }
+
+func TestTransposeNoChordVariants(t *testing.T) {
+	s := transpositionSong("C", [][]*string{{chord("N.C"), chord("n.c."), chord("C")}})
+	got, err := s.Transpose("D")
+	if err != nil {
+		t.Fatal(err)
+	}
+	chords := got.Parts["verse"].Chords[0]
+	if *chords[0] != "N.C" || *chords[1] != "n.c." || *chords[2] != "D" {
+		t.Fatalf("chords = %q %q %q", *chords[0], *chords[1], *chords[2])
+	}
+}
+
+func TestKeyOptionsCanonicalModeSpelling(t *testing.T) {
+	s := transpositionSong("Cmaj", [][]*string{{chord("C")}})
+	options := s.KeyOptions("")
+	if len(options) != 12 {
+		t.Fatalf("options = %d", len(options))
+	}
+	if options[0] != (KeyOption{Value: "C", Label: "C major (original)", Selected: true}) {
+		t.Fatalf("major option = %#v", options[0])
+	}
+
+	s.Key = "c minor"
+	options = s.KeyOptions("")
+	if len(options) != 12 {
+		t.Fatalf("minor options = %d", len(options))
+	}
+	if options[0] != (KeyOption{Value: "C", Label: "C minor (original)", Selected: true}) {
+		t.Fatalf("minor option = %#v", options[0])
+	}
+}
+
+func TestDiatonicSpelling(t *testing.T) {
+	tests := []struct{ key, target, source, want string }{
+		{"C", "Bb", "C/F", "Bb/Eb"},
+		{"D", "C#", "Ddim", "C#dim"},
+		{"G", "F#", "Gdim", "F#dim"},
+		{"C", "B", "Dbbm/Ab", "Cbm/G"},
+		{"C", "B", "A#dim", "G##dim"},
+		{"C", "D", "C/G7", "D/G7"},
+		{"C", "D", "C6/9", "D6/9"},
+		{"C", "D", "C/E", "D/F#"},
+		{"C", "D", " C6/9 ", " D6/9 "},
+		{"C", "C#", "B#", "B##"},
+		{"C", "C#", "C/B#", "C#/B##"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.key+"-"+tt.target+"-"+tt.source, func(t *testing.T) {
+			s := transpositionSong(tt.key, [][]*string{{chord(tt.source)}})
+			got, err := s.Transpose(tt.target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if value := *got.Parts["verse"].Chords[0][0]; value != tt.want {
+				t.Fatalf("chord = %q, want %q", value, tt.want)
+			}
+		})
+	}
+}
+
+func TestTransposeOriginalPreservesSourceBytes(t *testing.T) {
+	chords := []string{"Cbm/G", "Bb/Eb", "C#dim", "F#dim", "N.C.", "N.C", " C6/9 "}
+	row := make([]*string, len(chords))
+	for i := range chords {
+		row[i] = &chords[i]
+	}
+	s := transpositionSong("C", [][]*string{row})
+	got, err := s.Transpose("C")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range chords {
+		if value := *got.Parts["verse"].Chords[0][i]; value != want {
+			t.Fatalf("chord %d = %q, want %q", i, value, want)
+		}
+	}
+}
