@@ -3,10 +3,10 @@
 	window.__worshipTitleRollLoaded = true;
 
 	const MAX_DURATION = 2250;
-	const FADE_DURATION = 450;
+	const FADE_DURATION = 900;
 	const FADE_START_DELAY = 0;
-	const FADE_STAGGER = 50;
-	const FADE_STAGGER_MAX = 450;
+	const FADE_STAGGER = 100;
+	const FADE_STAGGER_MAX = 900;
 	const FADE_LOAD_LIMIT = 4000;
 	const ENTRANCE_READY_TIMEOUT = 1000;
 	const LETTER_STAGGER = 200;

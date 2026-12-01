@@ -402,11 +402,19 @@ browserTest("navigation starts no static title frame and stops the roll immediat
 		assert.equal(await page.locator(".title-roll-trigger").getAttribute("aria-label"), "Bounce the Songs heading");
 		await page.reload({ waitUntil: "load" });
 		await sleep(50);
+		const timings = await page.locator(".song-link").evaluateAll((nodes) =>
+			nodes.slice(0, 6).map((node) => {
+				const timing = node.getAnimations()[0]?.effect.getTiming();
+				return { delay: timing?.delay, duration: timing?.duration };
+			}),
+		);
 		assert.deepEqual(
-			await page.locator(".song-link").evaluateAll((nodes) =>
-				nodes.slice(0, 6).map((node) => node.getAnimations()[0]?.effect.getTiming().delay),
-			),
-			[0, 50, 100, 150, 200, 250],
+			timings.map((timing) => timing.delay),
+			[0, 100, 200, 300, 400, 500],
+		);
+		assert.deepEqual(
+			timings.map((timing) => timing.duration),
+			[900, 900, 900, 900, 900, 900],
 		);
 	} finally {
 		await context.close();
@@ -511,7 +519,7 @@ browserTest("entrance waits for a visible tab and fades from zero", async () => 
 							alpha: window.__borderAlpha(box),
 							state: animation?.playState ?? "none",
 						});
-						if (performance.now() - start < 700) requestAnimationFrame(tick);
+						if (performance.now() - start < 1150) requestAnimationFrame(tick);
 						else resolve(out);
 					};
 					requestAnimationFrame(tick);
