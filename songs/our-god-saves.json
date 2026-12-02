@@ -1,0 +1,160 @@
+{
+  "title": "Our God Saves",
+  "author": "Paul Baloche",
+  "key": "D",
+  "parts": {
+    "intro": {
+      "label": "Intro",
+      "chordLines": [
+        ["D2"]
+      ]
+    },
+    "verse": {
+      "label": "Verse",
+      "lines": [
+        ["In", "the", "name", "of", "the", "Father,", "In", "the", "name", "of", "the", "Son"],
+        ["In", "the", "name", "of", "the", "Spirit,", "Lord", "we", "come"],
+        ["We're", "gathered", "together,", "To", "lift", "up", "Your", "Name"],
+        ["To", "call", "on", "our", "Savior,", "To", "fall", "on", "Your", "grace"],
+        ["In", "the", "name", "of", "the", "Father,", "In", "the", "name", "of", "the", "Son"],
+        ["In", "the", "name", "of", "the", "Spirit,", "Lord", "we", "come"],
+        ["We're", "gathered", "together,", "To", "lift", "up", "Your", "Name"],
+        ["To", "call", "on", "our", "Savior,", "To", "fall", "on", "Your", "grace"]
+      ],
+      "chords": [
+        ["D2", null, null, null, null, null, null, null, null, null, null, null],
+        ["G", null, null, null, null, null, null, null, null],
+        ["Bm", null, null, null, null, null, null, null],
+        ["G", null, null, null, null, null, null, null, null, "D2"],
+        ["D2", null, null, null, null, null, null, null, null, null, null, null],
+        ["G", null, null, null, null, null, null, null, null],
+        ["Bm", null, null, null, null, null, null, null],
+        ["G", null, null, null, null, null, null, null, null, null]
+      ]
+    },
+    "pre": {
+      "label": "Pre-Chorus",
+      "lines": [
+        ["Hear", "the", "joyful", "sound", "of", "our", "offering"],
+        ["As", "Your", "saints", "bow", "down,", "as", "Your", "people", "sing"],
+        ["We", "will", "rise", "with", "You,", "Lifted", "on", "Your", "wings"],
+        ["And", "the", "world", "will", "see", "that"]
+      ],
+      "chords": [
+        ["D2", null, null, null, null, null, null],
+        ["Asus", null, null, null, null, null, null, null, null],
+        ["Bm", null, null, null, null, null, null, null, null],
+        ["G", null, null, null, null, null]
+      ]
+    },
+    "chorus": {
+      "label": "Chorus",
+      "lines": [
+        ["Our", "God", "saves"],
+        ["Our", "God", "saves"],
+        ["There", "is", "hope"],
+        ["In", "Your", "name"]
+      ],
+      "chords": [
+        ["D2", null, null],
+        ["Asus", null, null],
+        ["Bm", null, null],
+        ["G", null, null]
+      ]
+    },
+    "verse2": {
+      "label": "Verse",
+      "lines": [
+        ["In", "the", "name", "of", "the", "Father,", "In", "the", "name", "of", "the", "Son"],
+        ["In", "the", "name", "of", "the", "Spirit,", "Lord", "we", "come"],
+        ["We're", "gathered", "together,", "To", "lift", "up", "Your", "Name"],
+        ["To", "call", "on", "our", "Savior,", "To", "fall", "on", "Your", "grace"]
+      ],
+      "chords": [
+        ["D2", null, null, null, null, null, null, null, null, null, null, null],
+        ["G", null, null, null, null, null, null, null, null],
+        ["Bm", null, null, null, null, null, null, null],
+        ["G", null, null, null, null, null, null, null, null, null]
+      ]
+    },
+    "chorus2": {
+      "label": "Chorus",
+      "lines": [
+        ["Our", "God", "saves"],
+        ["Our", "God", "saves"],
+        ["There", "is", "hope"],
+        ["In", "Your", "name"],
+        ["Mourning", "turns"],
+        ["To", "songs", "of", "praise"],
+        ["Our", "God", "saves"],
+        ["Our", "God", "saves"]
+      ],
+      "chords": [
+        ["D2", null, null],
+        ["Asus", null, null],
+        ["Bm", null, null],
+        ["G", null, null],
+        ["D2", null],
+        ["Asus", null, null, null],
+        ["Bm", null, null],
+        ["G", null, null]
+      ]
+    },
+    "solo": {
+      "label": "Solo",
+      "chordLines": [
+        ["A", "G/B", "A/C#", "G"],
+        ["A", "G/B", "A/C#", "G"]
+      ]
+    },
+    "pre2": {
+      "label": "Pre-Chorus",
+      "lines": [
+        ["Hear", "the", "joyful", "sound", "of", "our", "offering"],
+        ["As", "Your", "saints", "bow", "down,", "as", "Your", "people", "sing"],
+        ["We", "will", "rise", "with", "You,", "Lifted", "on", "Your", "wings"],
+        ["And", "the", "world", "will", "see", "that"],
+        ["Yes", "the", "world", "will", "see", "that"]
+      ],
+      "chords": [
+        ["D2", null, null, null, null, null, null],
+        ["Asus", null, null, null, null, null, null, null, null],
+        ["Bm", null, null, null, null, null, null, null, null],
+        ["G", null, null, null, null, null],
+        ["G", null, null, null, null, null]
+      ]
+    },
+    "chorus3": {
+      "label": "Chorus",
+      "lines": [
+        ["Our", "God", "saves"],
+        ["Our", "God", "saves"],
+        ["There", "is", "hope"],
+        ["In", "Your", "name"],
+        ["Mourning", "turns"],
+        ["To", "songs", "of", "praise"],
+        ["Our", "God", "saves"],
+        ["Our", "God", "saves"],
+        ["Our", "God", "saves"],
+        ["Our", "God", "saves"],
+        ["Our", "God", "saves"],
+        ["Our", "God", "saves"]
+      ],
+      "chords": [
+        ["D2", null, null],
+        ["Asus", null, null],
+        ["Bm", null, null],
+        ["G", null, null],
+        ["D2", null],
+        ["Asus", null, null, null],
+        ["Bm", null, null],
+        ["G", null, null],
+        ["D2", null, null],
+        ["D2", null, null],
+        ["D2", null, null],
+        ["D2", null, null]
+      ]
+    }
+  },
+  "order": ["intro", "verse", "pre", "chorus", "verse2", "pre", "chorus2", "solo", "pre2", "chorus3"]
+}

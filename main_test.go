@@ -189,6 +189,7 @@ func TestEmbeddedSongs(t *testing.T) {
 	want := map[string]string{
 		"his-mercy-is-more": "His Mercy Is More",
 		"jesus-have-it-all": "Jesus Have It All",
+		"our-god-saves":     "Our God Saves",
 	}
 	if len(songs) != len(want) {
 		t.Fatalf("embedded songs = %+v, want %d songs", songs, len(want))
