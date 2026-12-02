@@ -189,6 +189,7 @@ func TestEmbeddedSongs(t *testing.T) {
 	want := map[string]string{
 		"his-mercy-is-more": "His Mercy Is More",
 		"jesus-have-it-all": "Jesus Have It All",
+		"man-of-sorrows":    "Man of Sorrows",
 		"only-a-holy-god":   "Only a Holy God",
 		"our-god-saves":     "Our God Saves",
 	}
