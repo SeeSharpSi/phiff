@@ -1,0 +1,72 @@
+{
+  "title": "His Mercy Is More",
+  "author": "Matt Boswell",
+  "key": "E",
+  "parts": {
+    "intro": {
+      "label": "Intro",
+      "chordLines": [
+        ["A", "E", "B", "E"]
+      ]
+    },
+    "v1": {
+      "label": "Verse 1",
+      "lines": [
+        ["What", "love", "could", "remember,", "no", "wrongs", "we", "have", "done"],
+        ["Omniscient,", "all-knowing,", "he", "counts", "not", "their", "sum"],
+        ["Thrown", "into", "a", "sea", "without", "bottom", "or", "shore"],
+        ["Our", "sins", "they", "are", "many,", "his", "mercy", "is", "more"]
+      ],
+      "chords": [
+        ["E", null, null, null, null, "A", null, null, "E"],
+        ["B", "C#m", null, "A", null, null, "B"],
+        ["E", null, null, "F#m", null, "E/G#", null, "A"],
+        ["A", null, null, null, "E", null, "B", null, "E"]
+      ]
+    },
+    "ch": {
+      "label": "Chorus",
+      "lines": [
+        ["Praise", "the", "Lord,", "his", "mercy", "is", "more"],
+        ["Stronger", "than", "darkness,", "new", "every", "morn"],
+        ["Our", "sins", "they", "are", "many,", "his", "mercy", "is", "more"]
+      ],
+      "chords": [
+        ["A", "E", "C#m", "B", "A", "E", "B"],
+        ["A", null, "E", "B", null, "C#m"],
+        ["A", null, null, null, "E", null, "B", null, "E"]
+      ]
+    },
+    "v2": {
+      "label": "Verse 2",
+      "lines": [
+        ["What", "patience", "would", "wait", "as", "we", "constantly", "roam"],
+        ["What", "father", "so", "tender", "is", "calling", "us", "home"],
+        ["He", "welcomes", "the", "weakest,", "the", "vilest,", "the", "poor"],
+        ["Our", "sins", "they", "are", "many,", "his", "mercy", "is", "more"]
+      ],
+      "chords": [
+        ["E", null, null, null, null, null, "A", "E"],
+        ["B", null, null, "C#m", null, "A", null, "B"],
+        ["E", null, null, "F#m", null, "E/G#", null, "A"],
+        ["A", null, null, null, "E", null, "B", null, "E"]
+      ]
+    },
+    "v3": {
+      "label": "Verse 3",
+      "lines": [
+        ["What", "riches", "of", "kindness", "he", "lavished", "on", "us"],
+        ["His", "blood", "was", "the", "payment", "his", "life", "was", "the", "cost"],
+        ["We", "stood", "neath", "a", "debt", "we", "could", "never", "afford"],
+        ["Our", "sins", "they", "are", "many,", "his", "mercy", "is", "more"]
+      ],
+      "chords": [
+        ["E", null, null, null, null, "A", null, "E"],
+        ["B", null, null, null, "C#m", null, "A", null, null, "B"],
+        ["E", null, "F#m", null, null, null, "E/G#", null, "A"],
+        ["A", null, null, null, "E", null, "B", null, "E"]
+      ]
+    }
+  },
+  "order": ["intro", "v1", "ch", "v2", "ch", "v3", "ch"]
+}

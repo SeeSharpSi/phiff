@@ -186,11 +186,22 @@ func TestEmbeddedSongs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(songs) != 1 || songs[0].Slug != "jesus-have-it-all" {
-		t.Fatalf("embedded songs = %+v, want exactly jesus-have-it-all", songs)
+	want := map[string]string{
+		"his-mercy-is-more": "His Mercy Is More",
+		"jesus-have-it-all": "Jesus Have It All",
 	}
-	if songs[0].Title != "Jesus Have It All" {
-		t.Errorf("embedded song title = %q", songs[0].Title)
+	if len(songs) != len(want) {
+		t.Fatalf("embedded songs = %+v, want %d songs", songs, len(want))
+	}
+	for _, item := range songs {
+		title, ok := want[item.Slug]
+		if !ok {
+			t.Errorf("embedded songs contain unexpected slug %q", item.Slug)
+			continue
+		}
+		if item.Title != title {
+			t.Errorf("embedded song %q title = %q, want %q", item.Slug, item.Title, title)
+		}
 	}
 	for _, fixture := range []string{"amazing-grace", "chord-test", "chord-test-two", "chord-test-three", "grace-test", "plain-test"} {
 		for _, item := range songs {
