@@ -480,9 +480,10 @@ a:focus-visible {
 }
 
 .song-footer {
+	--font-slider-min-width: 96px;
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: space-between;
 	column-gap: 10px;
 	row-gap: 16px;
@@ -498,7 +499,7 @@ a:focus-visible {
 .font-controls {
 	display: block;
 	flex: 1 1 96px;
-	min-width: 96px;
+	min-width: var(--font-slider-min-width);
 	height: 34px;
 }
 
@@ -510,7 +511,7 @@ a:focus-visible {
 .font-slider-placeholder {
 	display: block;
 	flex: 1 1 96px;
-	min-width: 96px;
+	min-width: var(--font-slider-min-width);
 	height: 34px;
 }
 
@@ -639,30 +640,15 @@ a:focus-visible {
 	font-weight: 650;
 
 	& .key-form {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: max-content max-content;
+		grid-auto-columns: max-content;
 		align-items: center;
-		gap: 10px;
+		column-gap: 10px;
+		row-gap: 10px;
 	}
 
-	& .key-stack {
-		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-		gap: 10px;
-	}
-
-	& .capo-controls {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-
-		& select {
-			flex: 1 1 auto;
-			min-width: 0;
-		}
-	}
-
+	& .chord-toggle,
 	& .capo-toggle {
 		display: inline-flex;
 		align-items: center;
@@ -704,35 +690,17 @@ a:focus-visible {
 		font: inherit;
 	}
 
-	& .chord-toggle {
-		display: inline-flex;
-		align-items: center;
-		cursor: pointer;
+	& #song-capo {
+		/* Keep the capo list out of column sizing so it fills the key
+		   column at the key select's intrinsic width without script. */
+		width: 0;
+		min-width: 100%;
+		box-sizing: border-box;
+	}
 
-		& input {
-			display: grid;
-			width: 34px;
-			height: 34px;
-			margin: 0;
-			border: 1px solid var(--color-border);
-			background: var(--color-background);
-			appearance: none;
-			cursor: pointer;
-			place-content: center;
-		}
-
-		& input::before {
-			width: 14px;
-			height: 14px;
-			background: var(--color-accent);
-			content: "";
-			transform: scale(0);
-			transition: transform 100ms ease;
-		}
-
-		& input:checked::before {
-			transform: scale(1);
-		}
+	& #song-key ~ .key-submit {
+		grid-column: 3;
+		grid-row: 1;
 	}
 
 	& :focus-visible {
@@ -764,17 +732,17 @@ a:focus-visible {
 		margin-bottom: 36px;
 	}
 
+	.song-footer {
+		--font-slider-min-width: 44px;
+	}
+
 	.key-selector {
 		& .key-form {
-			gap: 8px;
+			column-gap: 8px;
 		}
 
 		& select {
 			padding: 3px 18px 3px 6px;
-		}
-
-		& .chord-toggle input {
-			width: 28px;
 		}
 	}
 }

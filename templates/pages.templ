@@ -196,35 +196,31 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption, selectedCapo int, ca
 							}
 						</label>
 						if len(keyOptions) > 0 {
-							<div class="key-stack">
-								<select id="song-key" name="key" aria-label="Key">
-									for _, option := range keyOptions {
-										if option.Selected {
-											<option value={ option.Value } selected>{ option.Label }</option>
-										} else {
-											<option value={ option.Value }>{ option.Label }</option>
-										}
+							<select id="song-key" name="key" aria-label="Key">
+								for _, option := range keyOptions {
+									if option.Selected {
+										<option value={ option.Value } selected>{ option.Label }</option>
+									} else {
+										<option value={ option.Value }>{ option.Label }</option>
 									}
-								</select>
-								<div class="capo-controls">
-									<label class="capo-toggle">
-										if capoOn {
-											<input id="capo-on" type="checkbox" name="capoOn" value="on" checked aria-label="Apply capo" />
-										} else {
-											<input id="capo-on" type="checkbox" name="capoOn" value="on" aria-label="Apply capo" />
-										}
-									</label>
-									<select id="song-capo" name="capo" aria-label="Capo" data-capo-default={ strconv.Itoa(item.Capo) }>
-										for _, option := range capoOptions {
-											if option.Selected {
-												<option value={ option.Value } selected>{ option.Label }</option>
-											} else {
-												<option value={ option.Value }>{ option.Label }</option>
-											}
-										}
-									</select>
-								</div>
-							</div>
+								}
+							</select>
+							<label class="capo-toggle">
+								if capoOn {
+									<input id="capo-on" type="checkbox" name="capoOn" value="on" checked aria-label="Apply capo" />
+								} else {
+									<input id="capo-on" type="checkbox" name="capoOn" value="on" aria-label="Apply capo" />
+								}
+							</label>
+							<select id="song-capo" name="capo" aria-label="Capo" data-capo-default={ strconv.Itoa(item.Capo) }>
+								for _, option := range capoOptions {
+									if option.Selected {
+										<option value={ option.Value } selected>{ option.Label }</option>
+									} else {
+										<option value={ option.Value }>{ option.Label }</option>
+									}
+								}
+							</select>
 						}
 						<button class="key-submit" type="submit" data-native-submit>Update</button>
 					</form>

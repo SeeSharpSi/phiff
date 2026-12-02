@@ -176,6 +176,8 @@ const readFontSlider = (page) =>
 		const footerLeft = document.querySelector(".song-footer-left");
 		const home = document.querySelector(".home-link");
 		const keySelector = document.querySelector(".key-selector");
+		const showChords = document.querySelector("#show-chords");
+		const key = document.querySelector("#song-key");
 		const capo = document.querySelector("#song-capo");
 		const capoOn = document.querySelector("#capo-on");
 		const lyrics = document.querySelector("#song-lyrics");
@@ -216,10 +218,14 @@ const readFontSlider = (page) =>
 			footerLeft: box(footerLeft),
 			home: box(home),
 			keySelector: keySelector ? box(keySelector) : null,
+			showChords: showChords ? box(showChords) : null,
+			key: key ? box(key) : null,
 			capo: capo ? box(capo) : null,
 			capoOn: capoOn ? box(capoOn) : null,
 			placeholder: box(placeholder),
 			placeholderHidden: placeholder.hidden,
+			controlsDisplay: getComputedStyle(controls).display,
+			placeholderDisplay: getComputedStyle(placeholder).display,
 			pinned: controls.classList.contains("is-pinned"),
 			controlsStyle: controls.getAttribute("style"),
 			storedStep: window.localStorage.getItem("worship.lyricsFontStep"),
@@ -228,6 +234,74 @@ const readFontSlider = (page) =>
 			).length,
 		};
 	});
+
+// Home, the font slider, Show chords and the key select share the first footer
+// row. The capo toggle and capo select sit completely below that row, with the
+// toggles sharing one left edge and the selects sharing another.
+const assertKeyCapoGrid = (layout, label) => {
+	assert.ok(layout.home, `${label}: the Home link is present`);
+	assert.ok(layout.showChords, `${label}: the Show chords toggle is present`);
+	assert.ok(layout.key, `${label}: the key select is present`);
+	assert.ok(layout.capoOn, `${label}: the capo toggle is present`);
+	assert.ok(layout.capo, `${label}: the capo select is present`);
+	const topRow = [
+		["Home", layout.home],
+		["Show chords", layout.showChords],
+		["key select", layout.key],
+	];
+	if (layout.controlsDisplay !== "none") {
+		topRow.push(["font slider", layout.slider]);
+	}
+	for (const [name, control] of topRow) {
+		assert.ok(
+			Math.abs(control.top - layout.home.top) < 0.5,
+			`${label}: ${name} shares the first footer row top (${control.top} vs ${layout.home.top})`,
+		);
+	}
+	const firstRowBottom = Math.max(...topRow.map(([, control]) => control.bottom));
+	for (const [row, toggle, select] of [
+		["chords", layout.showChords, layout.key],
+		["capo", layout.capoOn, layout.capo],
+	]) {
+		assert.ok(
+			Math.abs(toggle.top - select.top) < 1,
+			`${label}: ${row} toggle and select share a row top (${toggle.top} vs ${select.top})`,
+		);
+		assert.ok(
+			toggle.right < select.left,
+			`${label}: ${row} toggle sits left of its select (${toggle.right} vs ${select.left})`,
+		);
+		assert.ok(
+			Math.abs(toggle.width - toggle.height) < 0.5,
+			`${label}: ${row} toggle is square (${toggle.width}px by ${toggle.height}px)`,
+		);
+		assert.ok(
+			Math.abs(toggle.height - 34) < 0.5,
+			`${label}: ${row} toggle is 34px tall (${toggle.height}px)`,
+		);
+	}
+	assert.ok(
+		Math.abs(layout.showChords.left - layout.capoOn.left) < 0.5,
+		`${label}: toggles share the left column edge (${layout.showChords.left} vs ${layout.capoOn.left})`,
+	);
+	assert.ok(
+		Math.abs(layout.key.left - layout.capo.left) < 0.5,
+		`${label}: selects share the right column edge (${layout.key.left} vs ${layout.capo.left})`,
+	);
+	for (const [name, control] of [
+		["capo toggle", layout.capoOn],
+		["capo select", layout.capo],
+	]) {
+		assert.ok(
+			control.top >= firstRowBottom - 0.5,
+			`${label}: ${name} sits below the first footer row (${control.top} vs ${firstRowBottom})`,
+		);
+	}
+	assert.ok(
+		Math.abs(layout.key.width - layout.capo.width) < 0.5,
+		`${label}: selects are equal width (${layout.key.width}px vs ${layout.capo.width}px)`,
+	);
+};
 
 browserTest("history traversal restores once and one font key step is one step", async () => {
 	const { context, page } = await newPage();
@@ -541,7 +615,10 @@ browserTest("mouse drag keeps the lyric slider fixed while lyrics reflow and res
 			);
 		});
 		const box = await page.locator("[data-font-slider]").boundingBox();
-		const thumbX = box.x + 27.5;
+		const min = Number(await page.locator("[data-font-slider]").getAttribute("min"));
+		const max = Number(await page.locator("[data-font-slider]").getAttribute("max"));
+		const ratio = (Number(initial.value) - min) / (max - min);
+		const thumbX = box.x + 6 + (box.width - 12) * ratio;
 		const thumbY = box.y + box.height / 2;
 		await page.mouse.move(thumbX, thumbY);
 		await page.mouse.down();
@@ -658,7 +735,10 @@ browserTest("touch drag keeps the lyric slider fixed without locking page scroll
 			);
 		});
 		const box = await page.locator("[data-font-slider]").boundingBox();
-		const thumbX = box.x + 27.5;
+		const min = Number(await page.locator("[data-font-slider]").getAttribute("min"));
+		const max = Number(await page.locator("[data-font-slider]").getAttribute("max"));
+		const ratio = (Number(initial.value) - min) / (max - min);
+		const thumbX = box.x + 6 + (box.width - 12) * ratio;
 		const thumbY = box.y + box.height / 2;
 		const cdp = await context.newCDPSession(page);
 		const touch = (type, points) =>
@@ -835,12 +915,13 @@ browserTest("lyric slider pin cleanup handles blur and pointer cancellation", as
 	}
 });
 
-browserTest("lyric slider keeps the footer on one row at 390px and wraps at 320px", async () => {
+browserTest("lyric slider keeps the first footer row inline at 390px and 320px with the capo grid", async () => {
 	const { context, page } = await newPage({ viewport: { width: 390, height: 700 } });
 	try {
 		await page.goto(`${baseURL}/chord-test-three?chords=on`, { waitUntil: "load" });
 		await page.waitForSelector(".song-page");
 		await page.waitForSelector("[data-font-controls]:not([hidden])");
+		await settleFrames(page);
 
 		const mobile = await readFontSlider(page);
 		assert.equal(mobile.bodyFont, 18, "mobile default body size is unchanged");
@@ -851,14 +932,6 @@ browserTest("lyric slider keeps the footer on one row at 390px and wraps at 320p
 		assert.ok(
 			mobile.footer.height < 110,
 			`the 390px footer stays on one row (${mobile.footer.height}px)`,
-		);
-		assert.ok(
-			Math.abs(
-				mobile.controls.top +
-					mobile.controls.height / 2 -
-					(mobile.keySelector.top + mobile.keySelector.height / 2),
-			) < 1,
-			"slider and key selector stack are centred on the same row",
 		);
 		assert.ok(
 			Math.abs(mobile.capo.top - (mobile.keySelector.top + 44)) < 0.5,
@@ -877,37 +950,42 @@ browserTest("lyric slider keeps the footer on one row at 390px and wraps at 320p
 			"the 390px slider reaches the right edge of the footer-left row",
 		);
 		assert.ok(mobile.scrollWidth <= mobile.clientWidth, "390px has no horizontal overflow");
+		assertKeyCapoGrid(mobile, "390px");
 
 		await page.setViewportSize({ width: 320, height: 700 });
 		await settleFrames(page);
 		const narrow = await readFontSlider(page);
 		assert.equal(narrow.bodyFont, 18);
 		assert.ok(Math.abs(narrow.lyricsFont - narrow.bodyFont) < 0.01);
-		assert.ok(narrow.slider.width > 96, `the 320px slider fills its wrapped row (${narrow.slider.width}px)`);
 		assert.equal(narrow.slider.height, 34);
 		assert.ok(narrow.keySelector);
 		assert.ok(
-			narrow.footer.height > 110,
-			`the 320px footer wraps (${narrow.footer.height}px)`,
-		);
-		assert.ok(
-			narrow.keySelector.top >= narrow.controls.bottom,
-			"the wrapped key selector sits below the slider row",
-		);
-		assert.ok(
-			Math.abs(narrow.keySelector.top - (narrow.footerLeft.bottom + 16)) < 0.5,
-			`the wrapped footer row gap is 16px (${narrow.keySelector.top - narrow.footerLeft.bottom}px)`,
+			narrow.footer.height < 110,
+			`the 320px footer stays on one row (${narrow.footer.height}px)`,
 		);
 		assert.ok(
 			Math.abs(narrow.slider.left - (narrow.home.right + 10)) < 0.5,
 			`the 320px Home gap is 10px (${narrow.slider.left - narrow.home.right}px)`,
 		);
 		assert.ok(
-			Math.abs(narrow.footer.right - narrow.slider.right) < 0.5,
-			"the wrapped slider reaches the right edge of the footer row",
+			Math.abs(narrow.keySelector.left - (narrow.slider.right + 10)) < 0.5,
+			`the 320px chord/key gap matches the Home gap (${narrow.keySelector.left - narrow.slider.right}px)`,
+		);
+		assert.ok(
+			Math.abs(narrow.footerLeft.right - narrow.slider.right) < 0.5,
+			"the 320px slider reaches the right edge of the footer-left row",
+		);
+		assert.ok(
+			Math.abs(narrow.footer.right - narrow.keySelector.right) < 0.5,
+			"the 320px key controls reach the right edge of the footer",
 		);
 		assert.ok(narrow.scrollWidth <= narrow.clientWidth, "320px has no horizontal overflow");
 		assert.ok(narrow.slider.left >= 0 && narrow.slider.right <= 320);
+		assert.ok(
+			narrow.home.left >= 0 && narrow.keySelector.right <= 320,
+			"the 320px footer stays on screen",
+		);
+		assertKeyCapoGrid(narrow, "320px");
 	} finally {
 		await context.close();
 	}
@@ -941,6 +1019,7 @@ browserTest("grown slider fills chorded and chordless footers and pin placeholde
 					layout.footer.height < 110,
 					`${label}: footer stays on one row (${layout.footer.height}px)`,
 				);
+				assertKeyCapoGrid(layout, label);
 			} else {
 				assert.ok(
 					Math.abs(layout.footer.right - layout.slider.right) < 0.5,
@@ -1244,44 +1323,23 @@ browserTest("no-JS tag and key/chords forms submit GET state", async () => {
 		);
 
 		await page.setViewportSize({ width: 390, height: 700 });
-		await page.waitForTimeout(100);
-		const noJsFooter = await page.evaluate(() => {
-			const rect = (selector) => {
-				const box = document.querySelector(selector).getBoundingClientRect();
-				return {
-					left: box.left,
-					right: box.right,
-					height: box.height,
-				};
-			};
-			return {
-				footer: rect(".song-footer"),
-				footerLeft: rect(".song-footer-left"),
-				home: rect(".home-link"),
-				key: rect(".key-selector"),
-				controls: getComputedStyle(document.querySelector("[data-font-controls]")).display,
-				placeholder: getComputedStyle(
-					document.querySelector("[data-font-slider-placeholder]"),
-				).display,
-				scrollWidth: document.documentElement.scrollWidth,
-				clientWidth: document.documentElement.clientWidth,
-			};
-		});
-		assert.equal(noJsFooter.controls, "none", "no-JS controls take no space");
-		assert.equal(noJsFooter.placeholder, "none", "no-JS placeholder takes no space");
+		const noJsFooter = await readFontSlider(page);
+		assert.equal(noJsFooter.controlsDisplay, "none", "no-JS controls take no space");
+		assert.equal(noJsFooter.placeholderDisplay, "none", "no-JS placeholder takes no space");
 		assert.ok(
 			noJsFooter.footer.height < 110,
 			`the no-JS footer stays on one row (${noJsFooter.footer.height}px)`,
 		);
 		assert.ok(noJsFooter.home.left >= 0, "the no-JS Home link stays on screen");
 		assert.ok(
-			Math.abs(noJsFooter.key.left - (noJsFooter.footerLeft.right + 10)) < 0.5,
-			`the no-JS footer keeps its 10px gap (${noJsFooter.key.left - noJsFooter.footerLeft.right}px)`,
+			Math.abs(noJsFooter.keySelector.left - (noJsFooter.footerLeft.right + 10)) < 0.5,
+			`the no-JS footer keeps its 10px gap (${noJsFooter.keySelector.left - noJsFooter.footerLeft.right}px)`,
 		);
 		assert.ok(
 			noJsFooter.scrollWidth <= noJsFooter.clientWidth,
 			"the no-JS footer does not overflow",
 		);
+		assertKeyCapoGrid(noJsFooter, "no-JS 390px");
 	} finally {
 		await context.close();
 	}
@@ -1331,8 +1389,6 @@ browserTest("capo toggle maps sounding keys to shapes and updates the URL withou
 				const rect = element.getBoundingClientRect();
 				return {
 					height: rect.height,
-					top: rect.top,
-					left: rect.left,
 					borderWidth: computed.borderTopWidth,
 					borderStyle: computed.borderTopStyle,
 					borderColor: computed.borderTopColor,
@@ -1367,8 +1423,7 @@ browserTest("capo toggle maps sounding keys to shapes and updates the URL withou
 			assert.equal(styles.capo[property], styles.key[property], `capo matches key ${property}`);
 		}
 		assert.equal(styles.capoOn.height, 34, "capo toggle matches control height");
-		assert.ok(styles.capoOn.left < styles.capo.left, "capo toggle sits left of the capo select");
-		assert.ok(styles.capo.top > styles.key.top, "capo select sits below the key select");
+		assertKeyCapoGrid(await readFontSlider(page), "desktop 1280px");
 
 		const historyLength = await page.evaluate(() => history.length);
 		await page.evaluate(() => history.replaceState({ capoTest: 1 }, "", location.href));
