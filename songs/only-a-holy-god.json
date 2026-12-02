@@ -1,0 +1,183 @@
+{
+  "title": "Only a Holy God",
+  "author": "CityAlight",
+  "key": "D",
+  "parts": {
+    "intro": {
+      "label": "Intro",
+      "chordLines": [
+        ["Bm", "D", "G", "D"],
+        ["Bm", "D", "G", "D"]
+      ]
+    },
+    "v1": {
+      "label": "Verse 1",
+      "lines": [
+        ["Who", "else", "commands", "all", "the", "hosts", "of", "heaven"],
+        ["Who", "else", "could", "make", "every", "king", "bow", "down"],
+        ["Who", "else", "can", "whisper", "and", "darkness", "trembles"],
+        ["Only", "a", "Holy", "God"]
+      ],
+      "chords": [
+        ["Bm", null, "D", null, null, "G", null, "D"],
+        ["Bm", null, null, null, "D", "G", null, "D"],
+        ["Bm", null, null, "D", null, "G", "D"],
+        ["G", null, "A", "D"]
+      ]
+    },
+    "v2": {
+      "label": "Verse 2",
+      "lines": [
+        ["What", "other", "beauty", "demands", "such", "praises"],
+        ["What", "other", "splendour", "outshines", "the", "sun"],
+        ["What", "other", "majesty", "rules", "with", "justice"],
+        ["Only", "a", "Holy", "God"]
+      ],
+      "chords": [
+        ["Bm", null, "D", "G", null, "D"],
+        ["Bm", null, "D", "G", null, "D"],
+        ["Bm", null, "D", "G", null, "D"],
+        ["G", null, "A", "D"]
+      ]
+    },
+    "chorus1": {
+      "label": "Chorus 1",
+      "lines": [
+        ["Come", "and", "behold", "Him"],
+        ["The", "One", "and", "the", "Only"],
+        ["Cry", "out,", "sing", "holy"],
+        ["Forever", "a", "Holy", "God"],
+        ["Come", "and", "worship", "the", "Holy", "God"]
+      ],
+      "chords": [
+        ["Bm", null, "G", null],
+        [null, "D", null, null, "A"],
+        ["Bm", null, null, "G"],
+        ["D", null, "A", "Bm"],
+        [null, null, "G", null, "A", "Bm"]
+      ]
+    },
+    "tag2": {
+      "label": "Tag",
+      "chordLines": [
+        ["Bm", "D", "G", "D"],
+        ["Bm", "D", "G", "D"]
+      ]
+    },
+    "v3": {
+      "label": "Verse 3",
+      "lines": [
+        ["What", "other", "glory", "consumes", "like", "fire"],
+        ["What", "other", "power", "can", "raise", "the", "dead"],
+        ["What", "other", "name", "remains", "undefeated"],
+        ["Only", "a", "Holy", "God"]
+      ],
+      "chords": [
+        ["Bm", null, "D", "G", null, "D"],
+        ["Bm", null, "D", null, "G", null, "D"],
+        ["Bm", null, "D", "G", "D"],
+        ["G", null, "A", "D"]
+      ]
+    },
+    "chorus2": {
+      "label": "Chorus 2",
+      "lines": [
+        ["Come", "and", "behold", "Him"],
+        ["The", "One", "and", "the", "Only"],
+        ["Cry", "out,", "sing", "holy"],
+        ["Forever", "a", "Holy", "God"],
+        ["Come", "and", "worship", "the", "Holy", "God"],
+        ["Come", "and", "behold", "Him"],
+        ["The", "One", "and", "the", "Only"],
+        ["Cry", "out,", "sing", "holy"],
+        ["Forever", "a", "Holy", "God"],
+        ["Come", "and", "worship", "the", "Holy", "God"]
+      ],
+      "chords": [
+        ["Bm", null, "G", null],
+        [null, "D", null, null, "A"],
+        ["Bm", null, null, "G"],
+        ["D", null, "A", "Bm"],
+        [null, null, "G", null, "A", "D"],
+        ["Bm", null, "G", null],
+        [null, "D", null, null, "A"],
+        ["Bm", null, null, "G"],
+        ["D", null, "A", "Bm"],
+        [null, null, "G", null, "A", "Bm"]
+      ]
+    },
+    "tag3": {
+      "label": "Tag",
+      "chordLines": [
+        ["Bm", "D", "G", "D"],
+        ["Bm", "D", "G", "D"],
+        ["Bm", "D", "G", "D"],
+        ["G", "A", "D"]
+      ]
+    },
+    "v4": {
+      "label": "Verse 4",
+      "lines": [
+        ["Who", "else", "could", "rescue", "me", "from", "my", "failing"],
+        ["Who", "else", "would", "offer", "His", "only", "Son"],
+        ["Who", "else", "invites", "me", "to", "call", "Him", "Father"],
+        ["Only", "a", "Holy", "God"],
+        ["Only", "my", "Holy", "God"]
+      ],
+      "chords": [
+        ["Bm", null, null, "D", null, "G", null, "D"],
+        ["Bm", null, null, "D", null, "G", "D"],
+        ["Bm", null, "D", null, null, "G", null, "D"],
+        ["G", null, "A", "D"],
+        ["G", null, "A", "D"]
+      ]
+    },
+    "chorus3": {
+      "label": "Chorus 3",
+      "lines": [
+        ["Come", "and", "behold", "Him"],
+        ["The", "One", "and", "the", "Only"],
+        ["Cry", "out,", "sing", "holy"],
+        ["Forever", "a", "Holy", "God"],
+        ["Come", "and", "worship", "the", "Holy", "God"],
+        ["Come", "and", "behold", "Him"],
+        ["The", "One", "and", "the", "Only"],
+        ["Cry", "out,", "sing", "holy"],
+        ["Forever", "a", "Holy", "God"],
+        ["Come", "and", "worship", "the", "Holy", "God"],
+        ["Come", "and", "worship", "the", "Holy", "God"]
+      ],
+      "chords": [
+        ["Bm", null, "G", null],
+        [null, "D", null, null, "A"],
+        ["Bm", null, null, "G"],
+        ["D", null, "A", "Bm"],
+        [null, null, "G", null, "A", "D"],
+        ["Bm", null, "G", null],
+        [null, "D", null, null, "A"],
+        ["Bm", null, null, "G"],
+        ["D", null, "A", "Bm"],
+        [null, null, "G", null, "A", "Bm"],
+        [null, null, "G", null, "A", "Bm"]
+      ]
+    },
+    "chorus4": {
+      "label": "Chorus 4",
+      "lines": [
+        ["Come", "and", "behold", "Him"],
+        ["The", "One", "and", "the", "Only"],
+        ["Cry", "out,", "sing", "holy"],
+        ["Forever", "a", "Holy", "God"],
+        ["Come", "and", "worship", "the", "Holy", "God"]
+      ],
+      "chords": [
+        ["Bm", null, "G", null],
+        [null, "D", null, null, "A"],
+        ["Bm", null, null, "G"],
+        ["D", null, "A", "Bm"],
+        [null, null, "G", null, "A", "D"]
+      ]
+    }
+  },
+  "order": ["intro", "v1", "v2", "chorus1", "tag2", "v3", "chorus2", "tag3", "v4", "chorus3", "tag3", "chorus4"]
+}
