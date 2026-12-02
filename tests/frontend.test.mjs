@@ -1314,7 +1314,7 @@ browserTest("no-JS tag and key/chords forms submit GET state", async () => {
 		assert.equal(await page.locator("#song-capo").inputValue(), "4");
 		assert.equal(await page.locator("#capo-on").isChecked(), true);
 		assert.deepEqual(
-			await page.locator("#song-lyrics .lyrics.is-selected:not(.lyrics-mirror)").evaluate((node) => [
+			await page.locator("#song-lyrics .lyrics.is-selected").evaluate((node) => [
 				node.dataset.lyricsKey,
 				node.querySelector(".lyric-chord")?.textContent ?? "",
 			]),
@@ -1376,7 +1376,7 @@ browserTest("capo toggle maps sounding keys to shapes and updates the URL withou
 			"12th fret",
 		]);
 		const selected = () =>
-			page.locator("#song-lyrics .lyrics.is-selected:not(.lyrics-mirror)").evaluate((node) => ({
+			page.locator("#song-lyrics .lyrics.is-selected").evaluate((node) => ({
 				key: node.dataset.lyricsKey,
 				chord: node.querySelector(".lyric-chord")?.textContent ?? "",
 			}));
@@ -1485,7 +1485,7 @@ browserTest("capo toggle maps sounding keys to shapes and updates the URL withou
 		assert.equal(await page.locator("#song-key").inputValue(), "G");
 		assert.deepEqual(await selected(), { key: "G", chord: "G" });
 		assert.equal(
-			await page.locator("#song-lyrics .lyrics:not(.lyrics-mirror)").count(),
+			await page.locator("#song-lyrics .lyrics").count(),
 			12,
 			"all key variants remain",
 		);
@@ -1494,7 +1494,7 @@ browserTest("capo toggle maps sounding keys to shapes and updates the URL withou
 	}
 });
 
-browserTest("chord toggle keeps the footer fixed and reserves hidden chord height", async () => {
+browserTest("chord toggle keeps the footer in place without reserving hidden height", async () => {
 	const { context, page } = await newPage({ viewport: { width: 1280, height: 600 } });
 	try {
 		const settle = () =>
@@ -1520,10 +1520,8 @@ browserTest("chord toggle keeps the footer fixed and reserves hidden chord heigh
 			page.evaluate(() => {
 				const footer = document.querySelector(".site-footer.song-footer");
 				const controls = document.querySelector(".key-selector");
-				const selected = document.querySelector(
-					"#song-lyrics .lyrics.is-selected:not(.lyrics-mirror)",
-				);
-				const mirror = document.querySelector("#song-lyrics .lyrics-mirror");
+				const lyrics = document.querySelector("#song-lyrics");
+				const selected = document.querySelector("#song-lyrics .lyrics.is-selected");
 				const lines = selected.querySelectorAll(".lyric-part p");
 				const lastLine = lines[lines.length - 1];
 				const box = (element) => {
@@ -1539,33 +1537,26 @@ browserTest("chord toggle keeps the footer fixed and reserves hidden chord heigh
 					scrollY: window.scrollY,
 					footer: box(footer),
 					controls: box(controls),
+					lyricsHeight: box(lyrics).height,
 					selectedHeight: box(selected).height,
 					lastLineBottom: box(lastLine).documentBottom,
 					hidden: selected.classList.contains("chords-hidden"),
-					mirror: mirror
-						? {
-								key: mirror.dataset.mirrorFor,
-								visibility: getComputedStyle(mirror).visibility,
-								ariaHidden: mirror.getAttribute("aria-hidden"),
-								inert: mirror.hasAttribute("inert"),
-							}
-						: null,
+					mirrorCount: document.querySelectorAll("#song-lyrics .lyrics-mirror").length,
 				};
 			});
-		const assertFixed = (before, after, label) => {
+		const assertFooterFixed = (before, after, label) => {
 			for (const part of ["footer", "controls"]) {
 				assert.ok(
-					Math.abs(after[part].documentTop - before[part].documentTop) < 0.5,
-					`${label}: ${part} document position is fixed`,
-				);
-				assert.ok(
-					Math.abs(after[part].viewportTop - before[part].viewportTop) < 0.5,
-					`${label}: ${part} viewport position is fixed`,
+					Math.abs(after[part].viewportTop - before[part].viewportTop) < 1,
+					`${label}: ${part} stays at the same viewport position (${before[part].viewportTop} to ${after[part].viewportTop})`,
 				);
 			}
+			assert.equal(after.mirrorCount, 0, `${label}: no measurement mirror`);
+		};
+		const assertNoReserve = (layout, label) => {
 			assert.ok(
-				Math.abs(after.scrollY - before.scrollY) < 0.5,
-				`${label}: scroll position is fixed`,
+				Math.abs(layout.lyricsHeight - layout.selectedHeight) < 1,
+				`${label}: lyrics height matches the selected article with no reserved hidden height (${layout.lyricsHeight}px vs ${layout.selectedHeight}px)`,
 			);
 		};
 		const assertCompact = (hidden, shown, label) => {
@@ -1580,70 +1571,91 @@ browserTest("chord toggle keeps the footer fixed and reserves hidden chord heigh
 				`${label}: hidden lyrics end above the shown lyrics`,
 			);
 		};
-		const assertMirror = async (label) => {
-			assert.equal(
-				await page.locator("#song-lyrics .lyrics-mirror").count(),
-				1,
-				`${label}: exactly one mirror`,
+		const assertScrollFollowsHeight = (before, after, label) => {
+			const heightDelta = after.selectedHeight - before.selectedHeight;
+			const scrollDelta = after.scrollY - before.scrollY;
+			assert.ok(
+				Math.abs(scrollDelta - heightDelta) < 2,
+				`${label}: scroll compensates the height change (${scrollDelta}px vs ${heightDelta}px)`,
 			);
-			const layout = await readLayout();
-			assert.equal(layout.mirror?.ariaHidden, "true", `${label}: mirror is aria-hidden`);
-			assert.equal(layout.mirror?.inert, true, `${label}: mirror is inert`);
-			assert.equal(layout.mirror?.visibility, "hidden", `${label}: mirror is not visible`);
-			assert.equal(
-				await page.locator("#song-lyrics .lyrics-mirror[data-lyrics-key]").count(),
-				0,
-				`${label}: mirror is not a key target`,
-			);
-			assert.equal(
-				await page.locator("#song-lyrics .lyrics-mirror.is-selected").count(),
-				0,
-				`${label}: mirror is not a selected article`,
+			assert.ok(
+				Math.abs(after.footer.documentTop - before.footer.documentTop) > 4,
+				`${label}: footer moves in the document`,
 			);
 		};
 
 		await page.goto(`${baseURL}/chord-test-three?chords=on`, { waitUntil: "load" });
 		await page.waitForSelector(".song-page");
-		await page.waitForSelector(".lyrics-mirror", { state: "attached" });
-		await assertMirror("direct URL with chords");
+		await page.waitForSelector("#show-chords");
+		assert.equal(
+			await page.locator("#song-lyrics .lyrics-mirror").count(),
+			0,
+			"the page starts without a mirror",
+		);
 		const fontSlider = page.getByRole("slider", { name: "Lyric font size" });
 		await fontSlider.focus();
 		await fontSlider.press("ArrowRight");
 		await fontSlider.press("ArrowRight");
 		await settle();
 		assert.equal(await fontStep(page), "2");
-		await scrollToControls();
+		await page.evaluate(() => window.scrollTo(0, 0));
+		await settle();
 
+		const offscreenFooter = await page.evaluate(() => ({
+			top: document.querySelector(".site-footer.song-footer").getBoundingClientRect().top,
+			viewport: window.innerHeight,
+		}));
+		assert.ok(
+			offscreenFooter.top > offscreenFooter.viewport,
+			"the footer starts below the viewport",
+		);
+		await page.evaluate(() => document.querySelector("#show-chords").click());
+		await settle();
+		assert.equal(
+			await page.evaluate(() => window.scrollY),
+			0,
+			"an off-screen footer does not pull the page",
+		);
+		await page.evaluate(() => document.querySelector("#show-chords").click());
+		await settle();
+
+		await scrollToControls();
 		const desktopShown = await readLayout();
 		assert.ok(desktopShown.scrollY > 0, "desktop page is scrolled to the controls");
+		assertNoReserve(desktopShown, "desktop shown");
 		await setChords(false);
 		const desktopHidden = await readLayout();
-		assertFixed(desktopShown, desktopHidden, "desktop chords hidden");
 		assertCompact(desktopHidden, desktopShown, "desktop chords hidden");
+		assertFooterFixed(desktopShown, desktopHidden, "desktop chords hidden");
+		assertNoReserve(desktopHidden, "desktop hidden");
+		assertScrollFollowsHeight(desktopShown, desktopHidden, "desktop chords hidden");
 		await setChords(true);
 		const desktopShownAgain = await readLayout();
-		assertFixed(desktopHidden, desktopShownAgain, "desktop chords shown");
 		assertCompact(desktopHidden, desktopShownAgain, "desktop chords shown");
+		assertFooterFixed(desktopHidden, desktopShownAgain, "desktop chords shown");
+		assertNoReserve(desktopShownAgain, "desktop shown again");
+		assertScrollFollowsHeight(desktopHidden, desktopShownAgain, "desktop chords shown");
 
 		await page.selectOption("#song-key", "D");
-		await page.waitForFunction(() => {
-			const selected = document.querySelector(
-				"#song-lyrics .lyrics.is-selected:not(.lyrics-mirror)",
-			);
-			const mirror = document.querySelector("#song-lyrics .lyrics-mirror");
-			return (
-				selected?.dataset.lyricsKey === "D" &&
-				mirror?.dataset.mirrorFor === "D"
-			);
-		});
+		await page.waitForFunction(() =>
+			document
+				.querySelector("#song-lyrics .lyrics.is-selected")
+				?.dataset.lyricsKey === "D",
+		);
 		await settle();
 		await scrollToControls();
 		const keyShown = await readLayout();
+		assertNoReserve(keyShown, "changed key shown");
 		await setChords(false);
 		const keyHidden = await readLayout();
-		assertFixed(keyShown, keyHidden, "changed key");
 		assertCompact(keyHidden, keyShown, "changed key");
-		await assertMirror("changed key");
+		assertFooterFixed(keyShown, keyHidden, "changed key");
+		assertNoReserve(keyHidden, "changed key hidden");
+		assert.equal(
+			await page.locator("#song-lyrics .lyrics-mirror").count(),
+			0,
+			"changed key has no mirror",
+		);
 
 		await page.setViewportSize({ width: 390, height: 700 });
 		await settle();
@@ -1652,43 +1664,34 @@ browserTest("chord toggle keeps the footer fixed and reserves hidden chord heigh
 		assert.ok(mobileHidden.scrollY > 0, "mobile page is scrolled to the controls");
 		await setChords(true);
 		const mobileShown = await readLayout();
-		assertFixed(mobileHidden, mobileShown, "mobile width");
 		assertCompact(mobileHidden, mobileShown, "mobile width");
-		await assertMirror("mobile width");
+		assertFooterFixed(mobileHidden, mobileShown, "mobile width");
+		assertNoReserve(mobileShown, "mobile width");
 
 		await page.locator(".home-link").click();
 		await page.waitForSelector(".song-list");
 		await page.locator('a.song-link[href="/chord-test-three"]').click();
 		await page.waitForSelector(".song-page");
-		await page.waitForSelector(".lyrics-mirror", { state: "attached" });
+		await page.waitForSelector("#show-chords");
 		await scrollToControls();
 		const htmxHidden = await readLayout();
 		await setChords(true);
 		const htmxShown = await readLayout();
-		assertFixed(htmxHidden, htmxShown, "htmx navigation");
 		assertCompact(htmxHidden, htmxShown, "htmx navigation");
+		assertFooterFixed(htmxHidden, htmxShown, "htmx navigation");
+		assertNoReserve(htmxShown, "htmx navigation");
 
 		await page.goto(`${baseURL}/chord-test-three`, { waitUntil: "load" });
 		await page.waitForSelector(".song-page");
-		await page.waitForSelector(".lyrics-mirror", { state: "attached" });
 		await scrollToControls();
 		const directHidden = await readLayout();
 		assert.equal(directHidden.hidden, true);
+		assertNoReserve(directHidden, "direct hidden URL");
 		await setChords(true);
 		const directShown = await readLayout();
-		assertFixed(directHidden, directShown, "direct hidden URL");
 		assertCompact(directHidden, directShown, "direct hidden URL");
-
-		await page.emulateMedia({ media: "print" });
-		await settle();
-		assert.equal(
-			await page
-				.locator("#song-lyrics .lyrics-mirror")
-				.evaluate((element) => getComputedStyle(element).display),
-			"none",
-			"print omits the measurement mirror",
-		);
-		await page.emulateMedia({ media: "screen" });
+		assertFooterFixed(directHidden, directShown, "direct hidden URL");
+		assertNoReserve(directShown, "direct hidden URL shown");
 	} finally {
 		await context.close();
 	}

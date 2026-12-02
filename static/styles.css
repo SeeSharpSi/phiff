@@ -361,7 +361,7 @@ a:focus-visible {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	align-items: start;
-	/* Keep the footer in view when the chord toggle reflows the lyrics. */
+	/* Keep browser scroll anchoring from fighting footer compensation. */
 	overflow-anchor: none;
 	font-size: var(--lyrics-size, 1em);
 }
@@ -372,15 +372,9 @@ a:focus-visible {
 	max-width: 620px;
 	margin-inline: auto;
 
-	&:not(.is-selected):not(.lyrics-mirror) {
+	&:not(.is-selected) {
 		display: none;
 	}
-}
-
-.lyrics-mirror {
-	visibility: hidden;
-	pointer-events: none;
-	user-select: none;
 }
 
 .lyric-part {
@@ -761,10 +755,6 @@ a:focus-visible {
 	.page {
 		width: 100%;
 		padding: 0;
-	}
-
-	.lyrics-mirror {
-		display: none;
 	}
 
 	.site-footer {

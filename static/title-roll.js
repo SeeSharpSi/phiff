@@ -431,55 +431,38 @@
 		songFadeAnimations = [];
 	};
 
-	const lyricsMirror = () =>
-		document.querySelector("#song-lyrics .lyrics-mirror");
-
-	const syncLyricsMirror = () => {
-		const mirror = lyricsMirror();
-		const toggle = document.querySelector("#show-chords");
-		if (!mirror || !toggle) return;
-		// The mirror always holds the opposite chord state, so the shared grid
-		// row keeps the larger of the compact and full lyrics heights.
-		mirror.classList.toggle("chords-hidden", toggle.checked);
-	};
-
-	const ensureLyricsMirror = () => {
-		const container = document.querySelector("#song-lyrics");
-		const selected = document.querySelector(
-			"#song-lyrics .lyrics.is-selected:not(.lyrics-mirror)",
+	const keepFooterInPlace = (mutate) => {
+		const footer = document.querySelector(".song-footer");
+		if (!footer) {
+			mutate();
+			return;
+		}
+		const before = footer.getBoundingClientRect();
+		const visible = before.top >= 0 && before.top < window.innerHeight;
+		mutate();
+		if (!visible) return;
+		const after = footer.getBoundingClientRect();
+		const delta = after.top - before.top;
+		if (Math.abs(delta) < 0.5) return;
+		const maxScroll = Math.max(
+			0,
+			document.documentElement.scrollHeight - window.innerHeight,
 		);
-		const toggle = document.querySelector("#show-chords");
-		if (!container || !selected || !toggle) {
-			lyricsMirror()?.remove();
-			return;
+		const target = Math.min(
+			maxScroll,
+			Math.max(0, window.scrollY + delta),
+		);
+		if (Math.abs(target - window.scrollY) >= 0.5) {
+			window.scrollTo(0, target);
 		}
-		const key = selected.dataset.lyricsKey ?? "";
-		const mirror = lyricsMirror();
-		if (mirror?.dataset.mirrorFor === key && mirror.parentElement === container) {
-			syncLyricsMirror();
-			return;
-		}
-		const next = selected.cloneNode(true);
-		next.classList.remove("is-selected");
-		next.classList.add("lyrics-mirror");
-		next.removeAttribute("data-lyrics-key");
-		next.dataset.mirrorFor = key;
-		next.setAttribute("aria-hidden", "true");
-		next.setAttribute("inert", "");
-		next.classList.toggle("chords-hidden", toggle.checked);
-		mirror?.remove();
-		selected.after(next);
 	};
 
 	const syncChordVisibility = () => {
 		const toggle = document.querySelector("#show-chords");
 		if (!toggle) return;
-		for (const lyrics of document.querySelectorAll(
-			"#song-lyrics .lyrics:not(.lyrics-mirror)",
-		)) {
+		for (const lyrics of document.querySelectorAll("#song-lyrics .lyrics")) {
 			lyrics.classList.toggle("chords-hidden", !toggle.checked);
 		}
-		syncLyricsMirror();
 	};
 
 	const updateSongURL = () => {
@@ -507,11 +490,10 @@
 
 	const selectKey = (key) => {
 		for (const lyrics of document.querySelectorAll(
-			"#song-lyrics .lyrics[data-lyrics-key]:not(.lyrics-mirror)",
+			"#song-lyrics .lyrics[data-lyrics-key]",
 		)) {
 			lyrics.classList.toggle("is-selected", lyrics.dataset.lyricsKey === key);
 		}
-		ensureLyricsMirror();
 	};
 
 	const selectedPitch = () => {
@@ -537,7 +519,7 @@
 		if (pitch === null) return selector.value;
 		const shapePitch = ((pitch - capoFret()) % 12 + 12) % 12;
 		const article = document.querySelector(
-			`#song-lyrics .lyrics[data-lyrics-pitch="${shapePitch}"]:not(.lyrics-mirror)`,
+			`#song-lyrics .lyrics[data-lyrics-pitch="${shapePitch}"]`,
 		);
 		return article?.dataset.lyricsKey ?? null;
 	};
@@ -560,17 +542,21 @@
 			form.dataset.bound = "true";
 			form.addEventListener("submit", (event) => {
 				event.preventDefault();
-				selectShape();
-				syncChordVisibility();
-				updateSongURL();
+				keepFooterInPlace(() => {
+					selectShape();
+					syncChordVisibility();
+					updateSongURL();
+				});
 			});
 		}
 		if (form) hideKeySubmit(form);
 		if (selector.dataset.bound) return;
 		selector.dataset.bound = "true";
 		selector.addEventListener("change", () => {
-			selectShape();
-			updateSongURL();
+			keepFooterInPlace(() => {
+				selectShape();
+				updateSongURL();
+			});
 		});
 	};
 
@@ -578,8 +564,10 @@
 		const capo = document.querySelector("#song-capo");
 		const capoOn = document.querySelector("#capo-on");
 		const updateCapo = () => {
-			selectShape();
-			updateSongURL();
+			keepFooterInPlace(() => {
+				selectShape();
+				updateSongURL();
+			});
 		};
 		if (capo && !capo.dataset.bound) {
 			capo.dataset.bound = "true";
@@ -714,7 +702,6 @@
 		syncChordVisibility();
 		initKeySelector();
 		initCapoSelector();
-		ensureLyricsMirror();
 		hideChordOnlySubmit();
 		hideTagSubmit();
 		applyFontStep();
@@ -790,8 +777,10 @@
 	});
 	document.addEventListener("change", (event) => {
 		if (event.target instanceof HTMLInputElement && event.target.id === "show-chords") {
-			syncChordVisibility();
-			updateSongURL();
+			keepFooterInPlace(() => {
+				syncChordVisibility();
+				updateSongURL();
+			});
 		}
 	});
 	document.addEventListener("input", (event) => {
