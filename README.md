@@ -85,6 +85,34 @@ A part may also, or instead, use `chordLines` for displayed chord rows that are 
 
 Chord-only parts need no `lines`, and a part with both renders its chord rows above its lyrics. A present `chordLines` must be a nonempty array of nonempty rows containing nonblank string cells; malformed shapes stop startup with row/cell context. Every token is validated at startup with the same chord-symbol validation as word chords, and valid source bytes are preserved. Rendered `chordLines` count as chords for visibility, key requirements, and key options, including `N.C.`-only rows; they transpose once at startup with the same spelling rules as word chords. When chords are hidden, chord rows disappear and chord-only parts are hidden entirely so no empty heading remains.
 
+A part may instead use `columns` for parallel lyric streams such as a duet. Each column has a required label and its own `lines`, plus optional `chords`:
+
+```json
+{
+  "title": "Song title",
+  "key": "G",
+  "parts": {
+    "chorus": {
+      "label": "Chorus",
+      "columns": [
+        {
+          "label": "Guys",
+          "lines": [["I", "will", "sing", "to"], ["And", "worship"]],
+          "chords": [["C", null, null, null], ["D", null]]
+        },
+        {
+          "label": "Girls",
+          "lines": [["You", "are", "Lord", "of", "Lords"], ["You", "are", "King", "of", "Kings"]]
+        }
+      ]
+    }
+  },
+  "order": ["chorus"]
+}
+```
+
+A part with `columns` cannot also use `lines`, `chords`, or `chordLines`. At least two columns are required. Labels must be nonblank and unique, every column needs at least one nonblank lyric line, and each column's `chords` follows the same word-alignment rules as a normal part. Rows align by line index, so columns may have different lengths. Columns render side by side on wide screens. On narrow screens they stack by row with their labels, and chord labels show only above the first column in each row. Column chords count for chord visibility, key requirements, and transposition.
+
 Songs with transposable chords in their rendered order show a key selector. All transpositions are built once at startup; switching keys updates the displayed lyrics without a request or per-request transposition. Songs with only `N.C.` annotations get the chord-visibility control but no key selector or capo controls. A key query is ignored for songs without pitched rendered chords; on pitched songs an unknown key returns `400 Bad Request`. The selected key and chord visibility are kept in the URL, so links and reloads restore the same view.
 
 ## Capo

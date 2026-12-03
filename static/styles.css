@@ -406,6 +406,37 @@ a:focus-visible {
 	font-size: 0.82em;
 }
 
+.lyric-duet {
+	display: grid;
+	grid-template-columns: repeat(var(--lyric-columns, 2), minmax(0, 1fr));
+	column-gap: 24px;
+	row-gap: 10px;
+	align-items: start;
+}
+
+.lyric-duet-labels,
+.lyric-duet-row {
+	display: contents;
+}
+
+.lyric-duet-label,
+.lyric-duet-cell-label {
+	color: var(--color-muted);
+	font-size: 0.56rem;
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	line-height: 1.4;
+	text-transform: uppercase;
+}
+
+.lyric-duet-cell {
+	min-width: 0;
+}
+
+.lyric-duet-cell-label {
+	display: none;
+}
+
 .is-chord-only .chord-progression {
 	margin-bottom: 0;
 }
@@ -728,6 +759,33 @@ a:focus-visible {
 
 	.song-footer {
 		--font-slider-min-width: 44px;
+	}
+
+	.lyric-duet {
+		display: block;
+	}
+
+	.lyric-duet-labels {
+		display: none;
+	}
+
+	.lyric-duet-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+
+	.lyric-duet-row + .lyric-duet-row {
+		margin-top: 14px;
+	}
+
+	.lyric-duet-cell-label {
+		display: block;
+		margin-bottom: 2px;
+	}
+
+	.lyric-duet-cell:not(:first-child) .lyric-chord {
+		display: none;
 	}
 
 	.key-selector {

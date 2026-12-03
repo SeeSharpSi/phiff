@@ -109,6 +109,23 @@ templ LyricWord(word string, chord *string) {
 	}
 }
 
+templ LyricLine(line song.LineData) {
+	if line.Words != nil {
+		for wordIndex, word := range line.Words {
+			if wordIndex > 0 {
+				{" "}
+			}
+			{{ var chord *string }}
+			if wordIndex < len(line.Chords) {
+				{{ chord = line.Chords[wordIndex] }}
+			}
+			@LyricWord(word, chord)
+		}
+	} else {
+		{ line.Text }
+	}
+}
+
 templ SongList(songs []song.Song, tags []string, selectedTags []string) {
 	{{ linkQuery := TagQuery(KnownTags(tags, selectedTags)) }}
 	<main id="content" class="page">
@@ -247,26 +264,36 @@ templ LyricsArticle(item song.Song, key string, pitch int, selected bool, chords
 						}
 					</div>
 				}
-				if part.HasLyrics() {
+				if len(part.Columns) > 0 {
+					<div class="lyric-duet" style={ "--lyric-columns: " + strconv.Itoa(len(part.Columns)) }>
+						<div class="lyric-duet-labels">
+							for _, column := range part.Columns {
+								<div class="lyric-duet-label">{ column.Label }</div>
+							}
+						</div>
+						for row := 0; row < part.ColumnRows(); row++ {
+							<div class="lyric-duet-row">
+								for _, column := range part.Columns {
+									<div class="lyric-duet-cell">
+										<span class="lyric-duet-cell-label">{ column.Label }</span>
+										if row < len(column.Lines) {
+											<p>
+												@LyricLine(column.LineAt(row))
+											</p>
+										}
+									</div>
+								}
+							</div>
+						}
+					</div>
+				}
+				if len(part.Columns) == 0 && part.HasLyrics() {
 					<p>
-						for index, line := range part.Lines {
+						for index := range part.Lines {
 							if index > 0 {
 								<br />
 							}
-							if index < len(part.WordLines) && part.WordLines[index] != nil {
-								for wordIndex, word := range part.WordLines[index] {
-									if wordIndex > 0 {
-										{" "}
-									}
-									{{ var chord *string }}
-									if index < len(part.Chords) && wordIndex < len(part.Chords[index]) {
-										{{ chord = part.Chords[index][wordIndex] }}
-									}
-									@LyricWord(word, chord)
-								}
-							} else {
-								{ line }
-							}
+							@LyricLine(part.LineAt(index))
 						}
 					</p>
 				}

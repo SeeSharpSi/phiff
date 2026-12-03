@@ -76,6 +76,15 @@ func (s Song) HasChords() bool {
 				}
 			}
 		}
+		for _, column := range part.Columns {
+			for _, row := range column.Chords {
+				for _, chord := range row {
+					if chord != nil {
+						return true
+					}
+				}
+			}
+		}
 		for _, row := range part.ChordLines {
 			for _, chord := range row {
 				if strings.TrimSpace(chord) != "" {
@@ -95,6 +104,15 @@ func (s Song) hasPitchedChords() bool {
 			for _, chord := range row {
 				if chord != nil && !isNoChord(*chord) {
 					return true
+				}
+			}
+		}
+		for _, column := range part.Columns {
+			for _, row := range column.Chords {
+				for _, chord := range row {
+					if chord != nil && !isNoChord(*chord) {
+						return true
+					}
 				}
 			}
 		}

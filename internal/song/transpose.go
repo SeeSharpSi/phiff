@@ -90,6 +90,7 @@ func (s Song) Transpose(target string) (Song, error) {
 	// Validate and prepare every chord before allocating the changed song.
 	transposed := make(map[chordLocation]string)
 	transposedLines := make(map[chordLineLocation]string)
+	transposedColumns := make(map[columnChordLocation]string)
 	for partName, part := range s.Parts {
 		for rowIndex, row := range part.Chords {
 			for cellIndex, chord := range row {
@@ -101,6 +102,20 @@ func (s Song) Transpose(target string) (Song, error) {
 					return Song{}, fmt.Errorf("part %q line %d chord %d: %w", partName, rowIndex, cellIndex, err)
 				}
 				transposed[chordLocation{partName, rowIndex, cellIndex}] = value
+			}
+		}
+		for columnIndex, column := range part.Columns {
+			for rowIndex, row := range column.Chords {
+				for cellIndex, chord := range row {
+					if chord == nil {
+						continue
+					}
+					value, err := transposeChord(*chord, shift, letterShift, preferFlats)
+					if err != nil {
+						return Song{}, fmt.Errorf("part %q column %q line %d chord %d: %w", partName, column.Label, rowIndex, cellIndex, err)
+					}
+					transposedColumns[columnChordLocation{partName, columnIndex, rowIndex, cellIndex}] = value
+				}
 			}
 		}
 		for rowIndex, row := range part.ChordLines {
@@ -149,6 +164,56 @@ func (s Song) Transpose(target string) (Song, error) {
 				}
 			}
 		}
+		changedColumnChords := false
+		for columnIndex, column := range part.Columns {
+			for rowIndex, row := range column.Chords {
+				for cellIndex, chord := range row {
+					if chord != nil && transposedColumns[columnChordLocation{name, columnIndex, rowIndex, cellIndex}] != *chord {
+						changedColumnChords = true
+					}
+				}
+			}
+		}
+		if changedColumnChords {
+			part.Columns = append([]Column(nil), part.Columns...)
+			for columnIndex := range part.Columns {
+				column := &part.Columns[columnIndex]
+				columnChanged := false
+				for rowIndex, row := range column.Chords {
+					for cellIndex, chord := range row {
+						if chord != nil && transposedColumns[columnChordLocation{name, columnIndex, rowIndex, cellIndex}] != *chord {
+							columnChanged = true
+						}
+					}
+				}
+				if !columnChanged {
+					continue
+				}
+				column.Chords = append([][]*string(nil), column.Chords...)
+				for rowIndex, row := range column.Chords {
+					rowChanged := false
+					for cellIndex, chord := range row {
+						if chord != nil && transposedColumns[columnChordLocation{name, columnIndex, rowIndex, cellIndex}] != *chord {
+							rowChanged = true
+							break
+						}
+					}
+					if !rowChanged {
+						continue
+					}
+					column.Chords[rowIndex] = append([]*string(nil), row...)
+					for cellIndex, chord := range column.Chords[rowIndex] {
+						if chord == nil {
+							continue
+						}
+						value := transposedColumns[columnChordLocation{name, columnIndex, rowIndex, cellIndex}]
+						if value != *chord {
+							column.Chords[rowIndex][cellIndex] = &value
+						}
+					}
+				}
+			}
+		}
 		changedLines := false
 		for rowIndex, row := range part.ChordLines {
 			for cellIndex, chord := range row {
@@ -191,6 +256,11 @@ type chordLocation struct {
 type chordLineLocation struct {
 	part      string
 	row, cell int
+}
+
+type columnChordLocation struct {
+	part              string
+	column, row, cell int
 }
 
 func parseKey(key string) (original string, pitch int, mode string, ok bool) {

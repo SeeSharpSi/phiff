@@ -1122,6 +1122,104 @@ browserTest("grown slider fills chorded and chordless footers", async () => {
 	}
 });
 
+browserTest("duet columns align rows and stack with labels on mobile", async () => {
+	const { context, page } = await newPage({ viewport: { width: 1280, height: 900 } });
+	try {
+		await page.goto(`${baseURL}/duet-test?chords=on`, { waitUntil: "load" });
+		await page.waitForSelector(".song-page");
+		await page.waitForSelector("[data-font-controls]:not([hidden])");
+		await settleFrames(page);
+
+		const readDuet = () =>
+			page.evaluate(() => {
+				const article = document.querySelector(".lyrics.is-selected");
+				const duet = article.querySelector(".lyric-duet");
+				const rows = [...duet.querySelectorAll(".lyric-duet-row")];
+				const cells = (row) =>
+					[...row.querySelectorAll(".lyric-duet-cell")].map((cell) => {
+						const rect = cell.getBoundingClientRect();
+						const label = cell.querySelector(".lyric-duet-cell-label");
+						const chord = cell.querySelector(".lyric-chord");
+						return {
+							top: rect.top,
+							bottom: rect.bottom,
+							left: rect.left,
+							width: rect.width,
+							text: cell.innerText,
+							labelDisplay: getComputedStyle(label).display,
+							chord: chord?.textContent ?? null,
+							chordDisplay: chord ? getComputedStyle(chord).display : null,
+						};
+					});
+				return {
+					display: getComputedStyle(duet).display,
+					columns: getComputedStyle(duet).gridTemplateColumns,
+					labels: [...duet.querySelectorAll(".lyric-duet-label")].map(
+						(node) => node.textContent,
+					),
+					labelSize: Number.parseFloat(
+						getComputedStyle(duet.querySelector(".lyric-duet-label")).fontSize,
+					),
+					sectionSize: Number.parseFloat(
+						getComputedStyle(article.querySelector(".lyric-part h2")).fontSize,
+					),
+					rowCount: rows.length,
+					first: cells(rows[0]),
+					second: cells(rows[1]),
+					overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+				};
+			});
+
+		const desktop = await readDuet();
+		assert.equal(desktop.display, "grid");
+		assert.equal(desktop.labels.length, 2);
+		assert.deepEqual(desktop.labels, ["Guys", "Girls"]);
+		assert.equal(desktop.rowCount, 2);
+		assert.equal(desktop.first.length, 2);
+		assert.ok(
+			Math.abs(desktop.first[0].top - desktop.first[1].top) < 0.5,
+			"desktop duet cells share a row",
+		);
+		assert.ok(desktop.first[0].left < desktop.first[1].left, "desktop columns are side by side");
+		assert.equal(desktop.first[0].labelDisplay, "none", "desktop column labels are in the header");
+		assert.equal(desktop.first[0].chord, "C");
+		assert.equal(desktop.first[1].chord, "C");
+		assert.ok(
+			desktop.labelSize < desktop.sectionSize * 0.9,
+			`duet labels are smaller than section labels (${desktop.labelSize}px vs ${desktop.sectionSize}px)`,
+		);
+		assert.equal(desktop.overflow, false, "desktop duet has no horizontal overflow");
+
+		await page.setViewportSize({ width: 390, height: 700 });
+		await settleFrames(page);
+		const mobile = await readDuet();
+		assert.equal(mobile.display, "block");
+		assert.equal(mobile.rowCount, 2);
+		assert.equal(mobile.first[0].labelDisplay, "block");
+		assert.equal(mobile.first[1].labelDisplay, "block");
+		assert.ok(
+			mobile.first[1].top > mobile.first[0].bottom,
+			"mobile duet cells stack instead of sharing a row",
+		);
+		assert.match(mobile.first[0].text, /GUYS/);
+		assert.match(mobile.first[1].text, /GIRLS/);
+		assert.equal(mobile.first[0].chordDisplay, "block");
+		assert.equal(mobile.first[1].chordDisplay, "none", "mobile hides the lower cell chord");
+		assert.equal(mobile.overflow, false, "mobile duet has no horizontal overflow");
+
+		await page.setViewportSize({ width: 320, height: 700 });
+		await settleFrames(page);
+		const narrow = await readDuet();
+		assert.equal(narrow.display, "block");
+		assert.equal(narrow.first[0].labelDisplay, "block");
+		assert.ok(narrow.first[1].top > narrow.first[0].bottom);
+		assert.equal(narrow.first[1].chordDisplay, "none");
+		assert.equal(narrow.overflow, false, "320px duet has no horizontal overflow");
+	} finally {
+		await context.close();
+	}
+});
+
 browserTest("503 and transport failures keep DOM and URL and offer a retry", async () => {
 	const { context, page } = await newPage();
 	try {
@@ -1151,7 +1249,7 @@ browserTest("503 and transport failures keep DOM and URL and offer a retry", asy
 		await page.locator('.tag-option input[value="test"]').check();
 		await page.waitForSelector("[data-nav-error]");
 		assert.equal(new URL(page.url()).search, "");
-		assert.equal(await page.locator(".song-link").count(), 7);
+		assert.equal(await page.locator(".song-link").count(), 8);
 		assert.equal(await page.locator("[data-nav-error] a").getAttribute("href"), "/?tag=test");
 	} finally {
 		await context.close();

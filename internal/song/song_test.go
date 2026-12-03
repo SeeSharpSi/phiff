@@ -54,6 +54,101 @@ func TestPartMixedLinesAndChords(t *testing.T) {
 	}
 }
 
+func TestPartColumnsParseAndRoundTrip(t *testing.T) {
+	var part Part
+	data := `{"label":"Chorus","columns":[{"label":"Guys","lines":[["I","will","sing","to"],["And","worship"]],"chords":[["C",null,null,null],["D",null]]},{"label":"Girls","lines":[["You","are","Lord","of","Lords"],["You","are","King","of","Kings"]]}]}`
+	if err := json.Unmarshal([]byte(data), &part); err != nil {
+		t.Fatal(err)
+	}
+	if part.Label != "Chorus" || len(part.Columns) != 2 || part.ColumnRows() != 2 || !part.HasLyrics() {
+		t.Fatalf("part = %#v", part)
+	}
+	guys := part.Columns[0]
+	girls := part.Columns[1]
+	if guys.Label != "Guys" || girls.Label != "Girls" {
+		t.Fatalf("labels = %q, %q", guys.Label, girls.Label)
+	}
+	if !reflect.DeepEqual(guys.Lines, []string{"I will sing to", "And worship"}) {
+		t.Fatalf("guys lines = %#v", guys.Lines)
+	}
+	if len(guys.Chords) != 2 || guys.Chords[0][0] == nil || *guys.Chords[0][0] != "C" || guys.Chords[0][1] != nil || guys.Chords[1][0] == nil || *guys.Chords[1][0] != "D" {
+		t.Fatalf("guys chords = %#v", guys.Chords)
+	}
+	if girls.Chords != nil || !reflect.DeepEqual(girls.Lines, []string{"You are Lord of Lords", "You are King of Kings"}) {
+		t.Fatalf("girls = %#v", girls)
+	}
+	if line := girls.LineAt(0); line.Text != "You are Lord of Lords" || !reflect.DeepEqual(line.Words, []string{"You", "are", "Lord", "of", "Lords"}) || line.Chords != nil {
+		t.Fatalf("girls line = %#v", line)
+	}
+
+	encoded, err := json.Marshal(part)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(encoded), `"columns"`) {
+		t.Fatalf("encoded columns missing: %s", encoded)
+	}
+	var roundTrip Part
+	if err := json.Unmarshal(encoded, &roundTrip); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(roundTrip.Columns, part.Columns) {
+		t.Fatalf("round trip columns = %#v, want %#v", roundTrip.Columns, part.Columns)
+	}
+}
+
+func TestPartRejectsMalformedColumns(t *testing.T) {
+	tests := []struct{ data, want string }{
+		{`{"columns":[{"label":"Guys","lines":["one"]}]}`, "at least two columns"},
+		{`{"lines":["one"],"columns":[{"label":"Guys","lines":["one"]},{"label":"Girls","lines":["two"]}]}`, "cannot be combined"},
+		{`{"chords":[["C"]],"columns":[{"label":"Guys","lines":[["one"]],"chords":[["C"]]},{"label":"Girls","lines":["two"]}]}`, "cannot be combined"},
+		{`{"chordLines":[["C"]],"columns":[{"label":"Guys","lines":["one"]},{"label":"Girls","lines":["two"]}]}`, "cannot be combined"},
+		{`{"columns":[{"label":"","lines":["one"]},{"label":"Girls","lines":["two"]}]}`, "label is required"},
+		{`{"columns":[{"label":"Guys","lines":["one"]},{"label":"Guys","lines":["two"]}]}`, "duplicate label"},
+		{`{"columns":[{"label":"Guys","lines":["one"]},{"label":"Girls","lines":["   "]}]}`, "lyrics are required"},
+		{`{"columns":[{"label":"Guys","lines":["one"],"chordLines":[["C"]]},{"label":"Girls","lines":["two"]}]}`, "chordLines are not supported"},
+		{`{"columns":[{"label":"Guys","lines":[["one","two"]],"chords":[["C"]]},{"label":"Girls","lines":["two"]}]}`, "got 1 entries"},
+		{`{"columns":[{"label":"Guys","lines":["one"],"chords":["C"]},{"label":"Girls","lines":["two"]}]}`, "chords line 0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			var part Part
+			err := json.Unmarshal([]byte(tt.data), &part)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestColumnSongValidationAndChords(t *testing.T) {
+	chord := "C"
+	song := Song{
+		Title: "Duet",
+		Key:   "G",
+		Parts: map[string]Part{
+			"chorus": {
+				Label: "Chorus",
+				Columns: []Column{
+					{Label: "Guys", Lines: []string{"I will sing to"}, WordLines: [][]string{{"I", "will", "sing", "to"}}, Chords: [][]*string{{&chord, nil, nil, nil}}},
+					{Label: "Girls", Lines: []string{"You are Lord of Lords"}, WordLines: [][]string{{"You", "are", "Lord", "of", "Lords"}}},
+				},
+			},
+		},
+		Order: []string{"chorus"},
+	}
+	if err := song.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if !song.HasChords() || len(song.KeyOptions("")) != 12 {
+		t.Fatalf("columns were not treated as chorded: hasChords=%v options=%d", song.HasChords(), len(song.KeyOptions("")))
+	}
+	song.Parts["chorus"].Columns[0].Chords[0][0] = nil
+	if song.HasChords() {
+		t.Fatal("columns without chord cells reported chords")
+	}
+}
+
 func TestPartFullWordLinesWithoutChords(t *testing.T) {
 	var part Part
 	if err := json.Unmarshal([]byte(`{"lines":[["one","two"],[]]}`), &part); err != nil {

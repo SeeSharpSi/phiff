@@ -95,6 +95,39 @@ func TestTransposePreservesAlignmentAndDoesNotMutateInput(t *testing.T) {
 	}
 }
 
+func TestTransposeColumns(t *testing.T) {
+	guys := Column{
+		Label:     "Guys",
+		Lines:     []string{"I will sing to", "And worship"},
+		WordLines: [][]string{{"I", "will", "sing", "to"}, {"And", "worship"}},
+		Chords:    [][]*string{{chord("C"), nil, nil, nil}, {chord("G/B"), nil}},
+	}
+	girls := Column{Label: "Girls", Lines: []string{"You are Lord of Lords"}}
+	input := Song{
+		Title: "Duet",
+		Key:   "G",
+		Parts: map[string]Part{"chorus": {Label: "Chorus", Columns: []Column{guys, girls}}},
+		Order: []string{"chorus"},
+	}
+	got, err := input.Transpose("A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	part := got.Parts["chorus"]
+	if part.Columns[0].Chords[0][0] == nil || *part.Columns[0].Chords[0][0] != "D" || part.Columns[0].Chords[1][0] == nil || *part.Columns[0].Chords[1][0] != "A/C#" {
+		t.Fatalf("transposed column chords = %#v", part.Columns[0].Chords)
+	}
+	if part.Columns[0].Chords[0][1] != nil || part.Columns[1].Chords != nil {
+		t.Fatalf("nil cells or empty column changed: %#v", part.Columns)
+	}
+	if *input.Parts["chorus"].Columns[0].Chords[0][0] != "C" || *input.Parts["chorus"].Columns[0].Chords[1][0] != "G/B" {
+		t.Fatal("input column chords mutated")
+	}
+	if &got.Parts["chorus"].Columns[0].Chords[0][0] == &input.Parts["chorus"].Columns[0].Chords[0][0] {
+		t.Fatal("changed column shares input storage")
+	}
+}
+
 func TestTransposeWrappingAndUnicodeAccidentals(t *testing.T) {
 	s := transpositionSong("B", [][]*string{{chord("B♭m/F♯")}})
 	got, err := s.Transpose("C")

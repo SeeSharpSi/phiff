@@ -1,0 +1,34 @@
+{
+  "title": "Duet Test",
+  "key": "G",
+  "parts": {
+    "chorus": {
+      "label": "Chorus",
+      "columns": [
+        {
+          "label": "Guys",
+          "lines": [
+            ["I", "will", "sing", "to"],
+            ["And", "worship"]
+          ],
+          "chords": [
+            ["C", null, null, null],
+            ["D", null]
+          ]
+        },
+        {
+          "label": "Girls",
+          "lines": [
+            ["You", "are", "Lord", "of", "Lords"],
+            ["You", "are", "King", "of", "Kings"]
+          ],
+          "chords": [
+            ["C", null, null, null, null],
+            ["D", null, null, null, null]
+          ]
+        }
+      ]
+    }
+  },
+  "order": ["chorus"]
+}

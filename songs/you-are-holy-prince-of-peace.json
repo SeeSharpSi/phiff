@@ -1,0 +1,119 @@
+{
+  "title": "You Are Holy (Prince of Peace)",
+  "author": "Michael W. Smith",
+  "key": "G",
+  "parts": {
+    "intro": {
+      "label": "Intro",
+      "chordLines": [
+        ["G", "C", "D", "G", "C", "D"]
+      ]
+    },
+    "verse": {
+      "label": "Verse",
+      "lines": [
+        ["You", "are", "holy", "(You", "are", "holy)"],
+        ["You", "are", "mighty", "(You", "are", "mighty)"],
+        ["You", "are", "worthy", "(You", "are", "worthy)"],
+        ["Worthy", "of", "praise", "(Worthy", "of", "praise)"],
+        ["I", "will", "follow", "(I", "will", "follow)"],
+        ["I", "will", "listen", "(I", "will", "listen)"],
+        ["I", "will", "love", "You", "(I", "will", "love", "you)"],
+        ["All", "of", "my", "days", "(All", "of", "my", "days)"]
+      ],
+      "chords": [
+        ["G", null, null, null, null, null],
+        ["C", null, null, null, null, null],
+        ["Am", null, null, null, null, null],
+        ["D", null, null, null, null, null],
+        ["G", null, null, null, null, null],
+        ["C", null, null, null, null, null],
+        ["Am", null, null, null, null, null, null, null],
+        ["D", "D", "G", "G", "D", "D", "G", "G"]
+      ]
+    },
+    "chorus": {
+      "label": "Chorus",
+      "columns": [
+        {
+          "label": "Guys",
+          "lines": [
+            ["I", "will", "sing", "to"],
+            ["And", "worship"],
+            ["The", "King", "who"],
+            ["Is", "worthy"],
+            ["I", "will", "love", "and"],
+            ["Adore", "Him"],
+            ["And", "I", "will", "bow", "down"],
+            ["before", "Him"],
+            ["I", "will", "sing", "to"],
+            ["And", "worship"],
+            ["The", "King", "who"],
+            ["Is", "worthy"],
+            ["I", "will", "love", "and"],
+            ["Adore", "Him"],
+            ["And", "I", "will", "bow", "down"],
+            ["Before", "Him"]
+          ],
+          "chords": [
+            ["C", null, null, null],
+            ["D", null],
+            ["Em", null, null],
+            ["Bm", null],
+            ["C", null, null, null],
+            ["D", null],
+            ["Em", null, null, null, null],
+            ["Bm", null],
+            ["C", null, null, null],
+            ["D", null],
+            ["Em", null, null],
+            ["Bm", null],
+            ["C", null, null, null],
+            ["D", null],
+            ["Em", null, null, null, null],
+            ["A", null]
+          ]
+        },
+        {
+          "label": "Girls",
+          "lines": [
+            ["You", "are", "Lord", "of", "Lords"],
+            ["You", "are", "King", "of", "Kings"],
+            ["You", "are", "mighty", "God"],
+            ["Lord", "of", "everything"],
+            ["You're", "Emmanuel"],
+            ["You're", "the", "Great", "I", "am"],
+            ["You're", "my", "Prince", "of", "peace"],
+            ["Who", "is", "the", "Lamb"],
+            ["You're", "my", "living", "God"],
+            ["You're", "my", "saving", "grace"],
+            ["You", "will", "reign", "forever"],
+            ["You", "are", "ancient", "of", "days"],
+            ["You", "are", "alpha,", "omega"],
+            ["beginning", "and", "end"],
+            ["You're", "my", "Savior,", "Messiah"],
+            ["Redeemer", "and", "friend"]
+          ]
+        }
+      ]
+    },
+    "tag": {
+      "label": "Tag",
+      "lines": [
+        ["You're", "my", "Prince", "of", "Peace"],
+        ["And", "I", "will", "live", "my", "life", "for", "You"]
+      ],
+      "chords": [
+        ["C", null, null, null, null],
+        ["D", null, null, null, null, null, null, "G"]
+      ]
+    },
+    "ending": {
+      "label": "Ending",
+      "chordLines": [
+        ["D", "D", "G", "G"]
+      ]
+    }
+  },
+  "order": ["intro", "verse", "chorus", "tag", "ending"]
+}

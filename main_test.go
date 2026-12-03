@@ -187,11 +187,12 @@ func TestEmbeddedSongs(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"his-mercy-is-more": "His Mercy Is More",
-		"jesus-have-it-all": "Jesus Have It All",
-		"man-of-sorrows":    "Man of Sorrows",
-		"only-a-holy-god":   "Only a Holy God",
-		"our-god-saves":     "Our God Saves",
+		"his-mercy-is-more":            "His Mercy Is More",
+		"jesus-have-it-all":            "Jesus Have It All",
+		"man-of-sorrows":               "Man of Sorrows",
+		"only-a-holy-god":              "Only a Holy God",
+		"our-god-saves":                "Our God Saves",
+		"you-are-holy-prince-of-peace": "You Are Holy (Prince of Peace)",
 	}
 	if len(songs) != len(want) {
 		t.Fatalf("embedded songs = %+v, want %d songs", songs, len(want))
@@ -206,12 +207,54 @@ func TestEmbeddedSongs(t *testing.T) {
 			t.Errorf("embedded song %q title = %q, want %q", item.Slug, item.Title, title)
 		}
 	}
-	for _, fixture := range []string{"amazing-grace", "chord-test", "chord-test-two", "chord-test-three", "grace-test", "plain-test"} {
+	for _, fixture := range []string{"amazing-grace", "chord-test", "chord-test-two", "chord-test-three", "duet-test", "grace-test", "plain-test"} {
 		for _, item := range songs {
 			if item.Slug == fixture {
 				t.Errorf("embedded songs still contain fixture slug %q", fixture)
 			}
 		}
+	}
+}
+
+func TestEmbeddedDuetRendersColumns(t *testing.T) {
+	songs, err := song.LoadFS(songFiles, "songs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := newApp(songs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/you-are-holy-prince-of-peace?chords=on", nil))
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET duet = %d: %s", res.Code, res.Body.String())
+	}
+	body := res.Body.String()
+	selected := regexp.MustCompile(`(?s)<article class="lyrics is-selected[^"]*".*?</article>`).FindString(body)
+	if selected == "" {
+		t.Fatalf("selected lyrics article missing: %s", body)
+	}
+	for _, want := range []string{
+		`<div class="lyric-duet" style="--lyric-columns: 2;">`,
+		`<div class="lyric-duet-label">Guys</div>`,
+		`<div class="lyric-duet-label">Girls</div>`,
+		`<span class="lyric-duet-cell-label">Guys</span>`,
+		`<span class="lyric-duet-cell-label">Girls</span>`,
+		`<span class="lyric-chord">C</span>`,
+		`<span class="lyric-chord">Em</span>`,
+		`<span class="lyric-chord">Bm</span>`,
+		`Lords`,
+	} {
+		if !strings.Contains(selected, want) {
+			t.Fatalf("selected duet missing %q: %s", want, selected)
+		}
+	}
+	if got := strings.Count(selected, `<div class="lyric-duet-row">`); got != 16 {
+		t.Fatalf("duet rows = %d, want 16", got)
+	}
+	if got := strings.Count(selected, `<div class="lyric-duet-cell">`); got != 32 {
+		t.Fatalf("duet cells = %d, want 32", got)
 	}
 }
 
