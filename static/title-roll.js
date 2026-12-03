@@ -431,6 +431,9 @@
 		songFadeAnimations = [];
 	};
 
+	const pageIsShort = () =>
+		document.documentElement.scrollHeight <= window.innerHeight + 1;
+
 	const keepFooterInPlace = (mutate) => {
 		const footer = document.querySelector(".song-footer");
 		if (!footer) {
@@ -638,8 +641,10 @@
 		}
 	};
 
+	// Short pages have no scroll range to absorb font growth, so pin the slider
+	// under the pointer and let it snap back when the drag ends.
 	const pinFontSlider = (input, event) => {
-		if (pinnedSlider) return;
+		if (pinnedSlider || !pageIsShort()) return;
 		if (event.button !== 0 || event.isPrimary === false) return;
 		const controls = input.closest("[data-font-controls]");
 		const placeholder = controls?.parentElement?.querySelector(
@@ -786,7 +791,9 @@
 	document.addEventListener("input", (event) => {
 		const slider = event.target.closest?.("[data-font-slider]");
 		if (!slider) return;
-		setFontStepFromSlider(slider);
+		const update = () => setFontStepFromSlider(slider);
+		if (pinnedSlider) update();
+		else keepFooterInPlace(update);
 	});
 	document.addEventListener("pointerdown", (event) => {
 		const slider = event.target.closest?.("[data-font-slider]");
