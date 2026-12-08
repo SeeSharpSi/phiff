@@ -101,15 +101,17 @@ templ PageFragment(title string, content templ.Component) {
 	@content
 }
 
-templ LyricWord(word string, chord *string) {
+templ LyricWord(word string, chord *string, reserve bool) {
 	if chord != nil {
 		<span class="lyric-word"><span class="lyric-chord">{ *chord }</span><span class="lyric-text">{ word }</span></span>
+	} else if reserve {
+		<span class="lyric-word"><span class="lyric-chord" aria-hidden="true">&#160;</span><span class="lyric-text">{ word }</span></span>
 	} else {
 		{ word }
 	}
 }
 
-templ LyricLine(line song.LineData) {
+templ LyricLine(line song.LineData, reserve bool) {
 	if line.Words != nil {
 		for wordIndex, word := range line.Words {
 			if wordIndex > 0 {
@@ -119,8 +121,10 @@ templ LyricLine(line song.LineData) {
 			if wordIndex < len(line.Chords) {
 				{{ chord = line.Chords[wordIndex] }}
 			}
-			@LyricWord(word, chord)
+			@LyricWord(word, chord, reserve)
 		}
+	} else if reserve {
+		<span class="lyric-word"><span class="lyric-chord" aria-hidden="true">&#160;</span><span class="lyric-text">{ line.Text }</span></span>
 	} else {
 		{ line.Text }
 	}
@@ -267,18 +271,17 @@ templ LyricsArticle(item song.Song, key string, pitch int, selected bool, chords
 				if len(part.Columns) > 0 {
 					<div class="lyric-duet" style={ "--lyric-columns: " + strconv.Itoa(len(part.Columns)) }>
 						<div class="lyric-duet-labels">
-							for _, column := range part.Columns {
-								<div class="lyric-duet-label">{ column.Label }</div>
+							for columnIndex, column := range part.Columns {
+								<div class="lyric-duet-label" style={ "--part-color: var(--color-part-" + strconv.Itoa(columnIndex%4+1) + ")" }>{ column.Label }</div>
 							}
 						</div>
 						for row := 0; row < part.ColumnRows(); row++ {
 							<div class="lyric-duet-row">
-								for _, column := range part.Columns {
-									<div class="lyric-duet-cell">
-										<span class="lyric-duet-cell-label">{ column.Label }</span>
+								for columnIndex, column := range part.Columns {
+									<div class="lyric-duet-cell" style={ "--part-color: var(--color-part-" + strconv.Itoa(columnIndex%4+1) + ")" }>
 										if row < len(column.Lines) {
 											<p>
-												@LyricLine(column.LineAt(row))
+												@LyricLine(column.LineAt(row), true)
 											</p>
 										}
 									</div>
@@ -293,7 +296,7 @@ templ LyricsArticle(item song.Song, key string, pitch int, selected bool, chords
 							if index > 0 {
 								<br />
 							}
-							@LyricLine(part.LineAt(index))
+							@LyricLine(part.LineAt(index), false)
 						}
 					</p>
 				}

@@ -7,6 +7,10 @@
 	--color-accent: #00794c;
 	--color-border: #000000;
 	--color-focus: #00794c;
+	--color-part-1: #1d5b8f;
+	--color-part-2: #a33b68;
+	--color-part-3: #7a4b8c;
+	--color-part-4: #8a5a00;
 	--font-body: -apple-system, BlinkMacSystemFont, Aptos, Roboto, "Segoe UI", Helvetica, Arial, sans-serif;
 }
 
@@ -419,9 +423,8 @@ a:focus-visible {
 	display: contents;
 }
 
-.lyric-duet-label,
-.lyric-duet-cell-label {
-	color: var(--color-muted);
+.lyric-duet-label {
+	color: var(--part-color, var(--color-foreground));
 	font-size: 0.56rem;
 	font-weight: 700;
 	letter-spacing: 0.1em;
@@ -431,10 +434,7 @@ a:focus-visible {
 
 .lyric-duet-cell {
 	min-width: 0;
-}
-
-.lyric-duet-cell-label {
-	display: none;
+	color: var(--part-color, inherit);
 }
 
 .is-chord-only .chord-progression {
@@ -766,22 +766,21 @@ a:focus-visible {
 	}
 
 	.lyric-duet-labels {
-		display: none;
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 16px;
+		row-gap: 4px;
+		margin-bottom: 10px;
 	}
 
 	.lyric-duet-row {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: 8px;
+		gap: 4px;
 	}
 
 	.lyric-duet-row + .lyric-duet-row {
 		margin-top: 14px;
-	}
-
-	.lyric-duet-cell-label {
-		display: block;
-		margin-bottom: 2px;
 	}
 
 	.lyric-duet-cell:not(:first-child) .lyric-chord {

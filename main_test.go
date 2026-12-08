@@ -237,10 +237,8 @@ func TestEmbeddedDuetRendersColumns(t *testing.T) {
 	}
 	for _, want := range []string{
 		`<div class="lyric-duet" style="--lyric-columns: 2;">`,
-		`<div class="lyric-duet-label">Guys</div>`,
-		`<div class="lyric-duet-label">Girls</div>`,
-		`<span class="lyric-duet-cell-label">Guys</span>`,
-		`<span class="lyric-duet-cell-label">Girls</span>`,
+		`<div class="lyric-duet-label" style="--part-color: var(--color-part-1);">Gentlemen</div>`,
+		`<div class="lyric-duet-label" style="--part-color: var(--color-part-2);">Ladies</div>`,
 		`<span class="lyric-chord">C</span>`,
 		`<span class="lyric-chord">Em</span>`,
 		`<span class="lyric-chord">Bm</span>`,
@@ -253,7 +251,7 @@ func TestEmbeddedDuetRendersColumns(t *testing.T) {
 	if got := strings.Count(selected, `<div class="lyric-duet-row">`); got != 16 {
 		t.Fatalf("duet rows = %d, want 16", got)
 	}
-	if got := strings.Count(selected, `<div class="lyric-duet-cell">`); got != 32 {
+	if got := strings.Count(selected, `<div class="lyric-duet-cell"`); got != 32 {
 		t.Fatalf("duet cells = %d, want 32", got)
 	}
 }
