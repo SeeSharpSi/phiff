@@ -1152,15 +1152,20 @@ browserTest("duet columns align rows and stack with labels on mobile", async () 
 							chordDisplay: chord ? getComputedStyle(chord).display : null,
 						};
 					});
+				const legend = article.querySelector(".lyric-legend");
 				return {
 					display: getComputedStyle(duet).display,
 					columns: getComputedStyle(duet).gridTemplateColumns,
-					labels: [...duet.querySelectorAll(".lyric-duet-label")].map((node) => ({
+					labels: [...article.querySelectorAll(".lyric-legend-item")].map((node) => ({
 						text: node.textContent,
 						color: getComputedStyle(node).color,
 					})),
+					legendTop: legend.getBoundingClientRect().top,
+					firstPartTop: article
+						.querySelector(".lyric-part")
+						.getBoundingClientRect().top,
 					labelSize: Number.parseFloat(
-						getComputedStyle(duet.querySelector(".lyric-duet-label")).fontSize,
+						getComputedStyle(legend.querySelector(".lyric-legend-item")).fontSize,
 					),
 					sectionSize: Number.parseFloat(
 						getComputedStyle(article.querySelector(".lyric-part h2")).fontSize,
@@ -1179,6 +1184,7 @@ browserTest("duet columns align rows and stack with labels on mobile", async () 
 			desktop.labels.map((label) => label.text),
 			["Guys", "Girls"],
 		);
+		assert.ok(desktop.legendTop < desktop.firstPartTop, "legend sits above all lyric parts");
 		assert.equal(desktop.rowCount, 2);
 		assert.equal(desktop.first.length, 2);
 		assert.ok(
@@ -1207,6 +1213,7 @@ browserTest("duet columns align rows and stack with labels on mobile", async () 
 		assert.equal(mobile.display, "block");
 		assert.equal(mobile.rowCount, 2);
 		assert.equal(mobile.labels.length, 2, "mobile keeps the part labels at the top");
+		assert.ok(mobile.legendTop < mobile.firstPartTop, "mobile legend sits above all lyric parts");
 		assert.equal(mobile.labels[0].color, mobile.first[0].color, "mobile first part keeps its color");
 		assert.equal(mobile.labels[1].color, mobile.first[1].color, "mobile second part keeps its color");
 		assert.ok(

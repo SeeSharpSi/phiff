@@ -252,7 +252,15 @@ templ SongPage(item song.Song, keyOptions []song.KeyOption, selectedCapo int, ca
 }
 
 templ LyricsArticle(item song.Song, key string, pitch int, selected bool, chordsVisible bool) {
+	{{ duetLabels := item.DuetLabels() }}
 	<article class={ "lyrics", templ.KV("is-selected", selected), templ.KV("chords-hidden", !chordsVisible) } data-lyrics-key={ key } data-lyrics-pitch={ strconv.Itoa(pitch) } aria-label={ item.Title }>
+		if len(duetLabels) > 0 {
+			<div class="lyric-legend">
+				for _, label := range duetLabels {
+					<span class="lyric-legend-item" style={ "--part-color: var(--color-part-" + strconv.Itoa(label.Color) + ")" }>{ label.Label }</span>
+				}
+			</div>
+		}
 		for _, partKey := range item.Order {
 			{{ part := item.Parts[partKey] }}
 			<section class={ "lyric-part", templ.KV("is-chord-only", part.IsChordOnly()) }>
@@ -270,15 +278,10 @@ templ LyricsArticle(item song.Song, key string, pitch int, selected bool, chords
 				}
 				if len(part.Columns) > 0 {
 					<div class="lyric-duet" style={ "--lyric-columns: " + strconv.Itoa(len(part.Columns)) }>
-						<div class="lyric-duet-labels">
-							for columnIndex, column := range part.Columns {
-								<div class="lyric-duet-label" style={ "--part-color: var(--color-part-" + strconv.Itoa(columnIndex%4+1) + ")" }>{ column.Label }</div>
-							}
-						</div>
 						for row := 0; row < part.ColumnRows(); row++ {
 							<div class="lyric-duet-row">
-								for columnIndex, column := range part.Columns {
-									<div class="lyric-duet-cell" style={ "--part-color: var(--color-part-" + strconv.Itoa(columnIndex%4+1) + ")" }>
+								for _, column := range part.Columns {
+									<div class="lyric-duet-cell" style={ "--part-color: var(--color-part-" + strconv.Itoa(item.DuetColor(column.Label)) + ")" }>
 										if row < len(column.Lines) {
 											<p>
 												@LyricLine(column.LineAt(row), true)

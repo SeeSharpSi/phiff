@@ -237,8 +237,9 @@ func TestEmbeddedDuetRendersColumns(t *testing.T) {
 	}
 	for _, want := range []string{
 		`<div class="lyric-duet" style="--lyric-columns: 2;">`,
-		`<div class="lyric-duet-label" style="--part-color: var(--color-part-1);">Gentlemen</div>`,
-		`<div class="lyric-duet-label" style="--part-color: var(--color-part-2);">Ladies</div>`,
+		`<div class="lyric-legend">`,
+		`<span class="lyric-legend-item" style="--part-color: var(--color-part-1);">Gentlemen</span>`,
+		`<span class="lyric-legend-item" style="--part-color: var(--color-part-2);">Ladies</span>`,
 		`<span class="lyric-chord">C</span>`,
 		`<span class="lyric-chord">Em</span>`,
 		`<span class="lyric-chord">Bm</span>`,
@@ -247,6 +248,11 @@ func TestEmbeddedDuetRendersColumns(t *testing.T) {
 		if !strings.Contains(selected, want) {
 			t.Fatalf("selected duet missing %q: %s", want, selected)
 		}
+	}
+	legendIndex := strings.Index(selected, `<div class="lyric-legend">`)
+	introIndex := strings.Index(selected, `<h2>Intro</h2>`)
+	if legendIndex < 0 || introIndex < 0 || legendIndex > introIndex {
+		t.Fatalf("duet legend is not at the top of the lyrics: legend %d intro %d", legendIndex, introIndex)
 	}
 	if got := strings.Count(selected, `<div class="lyric-duet-row">`); got != 16 {
 		t.Fatalf("duet rows = %d, want 16", got)

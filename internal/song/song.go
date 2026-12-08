@@ -54,6 +54,42 @@ func (c Column) HasLyrics() bool {
 	return false
 }
 
+type DuetLabel struct {
+	Label string
+	Color int
+}
+
+// DuetLabels returns each distinct column label in song order with a stable
+// theme color index.
+func (s Song) DuetLabels() []DuetLabel {
+	seen := make(map[string]struct{})
+	labels := make([]DuetLabel, 0)
+	for _, partKey := range s.Order {
+		part, ok := s.Parts[partKey]
+		if !ok {
+			continue
+		}
+		for _, column := range part.Columns {
+			if _, ok := seen[column.Label]; ok {
+				continue
+			}
+			seen[column.Label] = struct{}{}
+			labels = append(labels, DuetLabel{Label: column.Label, Color: len(labels)%4 + 1})
+		}
+	}
+	return labels
+}
+
+// DuetColor returns the stable theme color index for a duet column label.
+func (s Song) DuetColor(label string) int {
+	for _, item := range s.DuetLabels() {
+		if item.Label == label {
+			return item.Color
+		}
+	}
+	return 1
+}
+
 type Part struct {
 	Label      string      `json:"label"`
 	Lines      []string    `json:"lines"`      // Display projection of each lyric line.
